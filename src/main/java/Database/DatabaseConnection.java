@@ -14,22 +14,22 @@ import javax.sql.DataSource;
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 
-public class DataBaseConnection {
+public class DatabaseConnection {
     
-    private static DataBaseConnection instance;
+    private static DatabaseConnection instance;
     private DataSource dataSource;
     private final  String UserName= "spazahub_user";
     private final String URL = "jdbc:mysql://localhost:3306/spazahub?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true";
     private final String password = "SpazaHub@2026";
     // Private constructor for Singleton pattern
-    private DataBaseConnection() {
+    private DatabaseConnection() {
         initializeConnectionPool();
     }
     
     // Get the single instance (thread-safe)
-    public static synchronized DataBaseConnection getInstance() {
+    public static synchronized DatabaseConnection getInstance() {
         if (instance == null) {
-            instance = new DataBaseConnection();
+            instance = new DatabaseConnection();
         }
         return instance;
     }

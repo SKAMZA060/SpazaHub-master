@@ -5,6 +5,8 @@
 package SetupUI;
 
 import MainApplication.Main;
+import MainApplication.Onboarding;
+import java.awt.Dimension;
 import java.awt.Image;
 import javax.swing.ImageIcon;
 
@@ -34,7 +36,6 @@ public class SplashScreen extends javax.swing.JDialog {
     private void initComponents() {
 
         jPanel1 = new javax.swing.JPanel();
-        jLabel1 = new javax.swing.JLabel();
         cmdImg = new Swing.ImageAvatar();
         cmdprogress = new Swing.CustomerBar();
         lbTask = new javax.swing.JLabel();
@@ -47,15 +48,10 @@ public class SplashScreen extends javax.swing.JDialog {
             }
         });
 
-        jPanel1.setBackground(new java.awt.Color(10, 15, 12));
+        jPanel1.setBackground(new java.awt.Color(255, 255, 255));
 
-        jLabel1.setFont(new java.awt.Font("Serif", 1, 12)); // NOI18N
-        jLabel1.setForeground(new java.awt.Color(255, 255, 255));
-        jLabel1.setText(" SpazaHub");
+        cmdImg.setIcon(new javax.swing.ImageIcon(getClass().getResource("/images/Gemini_Generated_Image_6c6ywp6c6ywp6c6y.png"))); // NOI18N
 
-        cmdImg.setIcon(new javax.swing.ImageIcon(getClass().getResource("/images/Gemini_Generated_Image_6c6ywp6c6ywp6c6y-removebg-preview.png"))); // NOI18N
-
-        lbTask.setForeground(new java.awt.Color(255, 255, 255));
         lbTask.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
         lbTask.setText("Loading.....");
 
@@ -63,7 +59,6 @@ public class SplashScreen extends javax.swing.JDialog {
         jPanel1.setLayout(jPanel1Layout);
         jPanel1Layout.setHorizontalGroup(
             jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addComponent(jLabel1, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
             .addComponent(cmdImg, javax.swing.GroupLayout.Alignment.TRAILING, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
             .addComponent(lbTask, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
             .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, jPanel1Layout.createSequentialGroup()
@@ -74,10 +69,8 @@ public class SplashScreen extends javax.swing.JDialog {
         jPanel1Layout.setVerticalGroup(
             jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
             .addGroup(jPanel1Layout.createSequentialGroup()
-                .addComponent(jLabel1, javax.swing.GroupLayout.PREFERRED_SIZE, 17, javax.swing.GroupLayout.PREFERRED_SIZE)
+                .addComponent(cmdImg, javax.swing.GroupLayout.DEFAULT_SIZE, 449, Short.MAX_VALUE)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(cmdImg, javax.swing.GroupLayout.PREFERRED_SIZE, 179, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, 253, Short.MAX_VALUE)
                 .addComponent(lbTask)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addComponent(cmdprogress, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
@@ -124,14 +117,23 @@ public class SplashScreen extends javax.swing.JDialog {
                    Thread.sleep(300); 
             
             // IMPORTANT: Jump back to the UI thread to switch windows safely
-            java.awt.EventQueue.invokeLater(() -> {
-                // 1. Close and destroy the splash screen dialog
-                dispose();                
-                // 2. Safely initialize and open your main dashboard
-                Main main = new Main();
-                main.setExtendedState(javax.swing.JFrame.MAXIMIZED_BOTH);
-                main.setVisible(true);
-            });
+         java.awt.EventQueue.invokeLater(() -> {
+          // 1. Close the splash screen
+            dispose();    
+
+            // 2. Create a JFrame to hold your Onboarding JPanel
+            javax.swing.JFrame frame = new javax.swing.JFrame("SpazaHub");
+            frame.setDefaultCloseOperation(javax.swing.JFrame.EXIT_ON_CLOSE);
+            frame.setUndecorated(true);
+            // 3. Add the Onboarding panel to the frame
+            Onboarding onboardingPanel = new Onboarding();
+            frame.add(onboardingPanel);
+
+            // 4. Size and display the frame
+            frame.pack();
+            frame.setLocationRelativeTo(null); // Center on screen
+            frame.setVisible(true);
+        });
                 }catch(Exception e){
                     
                 }
@@ -176,7 +178,6 @@ public class SplashScreen extends javax.swing.JDialog {
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private Swing.ImageAvatar cmdImg;
     private Swing.CustomerBar cmdprogress;
-    private javax.swing.JLabel jLabel1;
     private javax.swing.JPanel jPanel1;
     private javax.swing.JLabel lbTask;
     // End of variables declaration//GEN-END:variables

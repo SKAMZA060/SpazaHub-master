@@ -28,7 +28,7 @@
             <artifactId>flatlaf-intellij-themes</artifactId>
             <version>3.7.1</version>
         </dependency>
-        
+   
         <dependency>
             <groupId>com.zaxxer</groupId>
             <artifactId>HikariCP</artifactId>
@@ -72,9 +72,15 @@
         </dependency>
         
         <dependency>
+    <groupId>raven.toast</groupId>
+    <artifactId>swing-toast-notifications</artifactId>
+    <version>1.0.4</version>
+</dependency>
+        
+        <dependency>
             <groupId>com.mysql</groupId>
             <artifactId>mysql-connector-j</artifactId>
-            <version>9.7.0</version>
+            <version>9.1.0</version>
         </dependency>
 
     </dependencies>

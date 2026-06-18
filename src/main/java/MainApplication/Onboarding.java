@@ -4,6 +4,18 @@
  */
 package MainApplication;
 
+import Service.LicenseService;
+import java.awt.EventQueue;
+import java.awt.Window;
+import java.sql.SQLException;
+import java.util.Map;
+import javax.swing.JFrame;
+import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
+import raven.toast.Notifications;
+
+
+
 /**
  *
  * @author kamogelo-sekati
@@ -13,10 +25,82 @@ public class Onboarding extends javax.swing.JPanel {
     /**
      * Creates new form Onboarding
      */
+    
+    private final InfoPanel information;
+    private  LicenseService license ;
     public Onboarding() {
         initComponents();
+        setPreferredSize(new java.awt.Dimension(868, 479));
+        try{
+            this.license = new LicenseService();
+        }catch(SQLException e){
+            e.printStackTrace();
+        }
+        
+        
+        information  = new InfoPanel();
     }
 
+
+    private String CollectLicense(JTextField field){
+       return field.getText().trim().toUpperCase();
+    }
+    
+    private void PerfomSwitch(){
+        Window cmdWindow = SwingUtilities.getWindowAncestor(this);
+       
+        if(cmdWindow instanceof JFrame frame){
+             frame = (JFrame) cmdWindow;
+             frame.getContentPane().removeAll();
+             frame.getContentPane().add(information);
+             
+             frame.revalidate();
+             frame.repaint();
+        
+        // Ensure the frame still fits the new content
+        frame.pack();
+        frame.setLocationRelativeTo(null);
+        } 
+    }
+            
+  private void VefifyKey() throws Exception {
+    String hashKey = CollectLicense(cmdKeyField); 
+    
+    // 1. Validation check
+    if (hashKey.isEmpty()) {
+        Notifications.getInstance().show(Notifications.Type.WARNING, 
+            Notifications.Location.TOP_CENTER, "Please provide an activation Key!");
+        return;
+    }
+
+    // 2. Query check
+    Map<String, String> info = license.verifyAndGetDetails(hashKey);
+    
+    if (info != null) {
+        // SUCCESS: Populate and Switch
+        information.setShopDetails(
+            info.get("owner"), 
+            info.get("shop"), 
+            info.get("city"), 
+            info.get("province"), 
+            info.get("plan"), 
+            info.get("status"), 
+              info.get("sales"),
+            info.get("expiry_date")
+        );
+        
+        Notifications.getInstance().show(Notifications.Type.SUCCESS, Notifications.Location.TOP_CENTER,"Key Verified!");
+        PerfomSwitch();
+        // Only switch on success
+    } else {
+        // FAILURE: Stay on current screen
+        Notifications.getInstance().show(Notifications.Type.ERROR, "Invalid Key Provided.");
+       cmdKeyField.setText("");
+
+    }
+}    
+    
+   
     /**
      * This method is called from within the constructor to initialize the form.
      * WARNING: Do NOT modify this code. The content of this method is always
@@ -38,15 +122,11 @@ public class Onboarding extends javax.swing.JPanel {
         jLabel4 = new javax.swing.JLabel();
         jTextPane2 = new javax.swing.JTextPane();
         jLabel5 = new javax.swing.JLabel();
-        myTextField1 = new Swing.MyTextField();
-        button1 = new Swing.Button();
+        cmdKeyField = new Swing.MyTextField();
+        cmdVerify = new Swing.Button();
         jLabel6 = new javax.swing.JLabel();
         buttonMenu1 = new Swing.ButtonMenu();
         jLabel7 = new javax.swing.JLabel();
-        jLabel8 = new javax.swing.JLabel();
-        switchButton1 = new Swing.SwitchButton();
-        switchButton2 = new Swing.SwitchButton();
-        jLabel9 = new javax.swing.JLabel();
 
         jPanel1.setBackground(new java.awt.Color(255, 255, 255));
 
@@ -122,13 +202,14 @@ public class Onboarding extends javax.swing.JPanel {
         jLabel5.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
         jLabel5.setText("Enter License Key*");
 
-        myTextField1.setBackground(new java.awt.Color(17, 29, 20));
-        myTextField1.setHint("License Key");
+        cmdKeyField.setBackground(new java.awt.Color(17, 29, 20));
+        cmdKeyField.setHint("License Key");
 
-        button1.setBackground(new java.awt.Color(17, 29, 20));
-        button1.setForeground(new java.awt.Color(122, 140, 141));
-        button1.setText("Activate");
-        button1.setFont(new java.awt.Font("Liberation Sans", 1, 12)); // NOI18N
+        cmdVerify.setBackground(new java.awt.Color(17, 29, 20));
+        cmdVerify.setForeground(new java.awt.Color(122, 140, 141));
+        cmdVerify.setText("Verify");
+        cmdVerify.setFont(new java.awt.Font("Liberation Sans", 1, 12)); // NOI18N
+        cmdVerify.addActionListener(this::cmdVerifyActionPerformed);
 
         jLabel6.setFont(new java.awt.Font("Nimbus Sans", 0, 10)); // NOI18N
         jLabel6.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
@@ -141,19 +222,6 @@ public class Onboarding extends javax.swing.JPanel {
         jLabel7.setFont(new java.awt.Font("Nimbus Sans", 0, 10)); // NOI18N
         jLabel7.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
         jLabel7.setText("for help.");
-
-        jLabel8.setFont(new java.awt.Font("Nimbus Sans", 0, 10)); // NOI18N
-        jLabel8.setForeground(new java.awt.Color(17, 29, 20));
-        jLabel8.setText("Link this device");
-
-        switchButton1.setBackground(new java.awt.Color(17, 29, 20));
-        switchButton1.setName(""); // NOI18N
-
-        switchButton2.setBackground(new java.awt.Color(17, 29, 20));
-
-        jLabel9.setFont(new java.awt.Font("Nimbus Sans", 0, 10)); // NOI18N
-        jLabel9.setForeground(new java.awt.Color(17, 29, 20));
-        jLabel9.setText("Show License Duration");
 
         javax.swing.GroupLayout jPanel3Layout = new javax.swing.GroupLayout(jPanel3);
         jPanel3.setLayout(jPanel3Layout);
@@ -168,22 +236,12 @@ public class Onboarding extends javax.swing.JPanel {
                         .addComponent(buttonMenu1, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
                         .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                         .addComponent(jLabel7))
-                    .addComponent(button1, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                    .addComponent(myTextField1, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                    .addComponent(cmdVerify, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                    .addComponent(cmdKeyField, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                     .addComponent(jLabel5, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                     .addComponent(jTextPane2, javax.swing.GroupLayout.PREFERRED_SIZE, 0, Short.MAX_VALUE)
                     .addComponent(jLabel4, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
                 .addContainerGap(81, Short.MAX_VALUE))
-            .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, jPanel3Layout.createSequentialGroup()
-                .addGap(58, 58, 58)
-                .addGroup(jPanel3Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                    .addComponent(jLabel8, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                    .addComponent(jLabel9, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addGroup(jPanel3Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.TRAILING)
-                    .addComponent(switchButton2, javax.swing.GroupLayout.PREFERRED_SIZE, 38, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(switchButton1, javax.swing.GroupLayout.PREFERRED_SIZE, 38, javax.swing.GroupLayout.PREFERRED_SIZE))
-                .addGap(85, 85, 85))
         );
         jPanel3Layout.setVerticalGroup(
             jPanel3Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
@@ -195,17 +253,9 @@ public class Onboarding extends javax.swing.JPanel {
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
                 .addComponent(jLabel5)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(myTextField1, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, 21, Short.MAX_VALUE)
-                .addGroup(jPanel3Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING, false)
-                    .addComponent(switchButton1, javax.swing.GroupLayout.PREFERRED_SIZE, 0, Short.MAX_VALUE)
-                    .addComponent(jLabel8, javax.swing.GroupLayout.DEFAULT_SIZE, 17, Short.MAX_VALUE))
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addGroup(jPanel3Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                    .addComponent(jLabel9, javax.swing.GroupLayout.PREFERRED_SIZE, 17, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(switchButton2, javax.swing.GroupLayout.PREFERRED_SIZE, 17, javax.swing.GroupLayout.PREFERRED_SIZE))
-                .addGap(37, 37, 37)
-                .addComponent(button1, javax.swing.GroupLayout.PREFERRED_SIZE, 38, javax.swing.GroupLayout.PREFERRED_SIZE)
+                .addComponent(cmdKeyField, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, 102, Short.MAX_VALUE)
+                .addComponent(cmdVerify, javax.swing.GroupLayout.PREFERRED_SIZE, 38, javax.swing.GroupLayout.PREFERRED_SIZE)
                 .addGap(18, 18, 18)
                 .addGroup(jPanel3Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
                     .addComponent(jLabel6)
@@ -241,10 +291,21 @@ public class Onboarding extends javax.swing.JPanel {
         );
     }// </editor-fold>//GEN-END:initComponents
 
+    private void cmdVerifyActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdVerifyActionPerformed
+
+        try {
+            VefifyKey();
+        } catch (Exception ex) {
+            System.getLogger(Onboarding.class.getName()).log(System.Logger.Level.ERROR, (String) null, ex);
+        }
+        
+    }//GEN-LAST:event_cmdVerifyActionPerformed
+
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
-    private Swing.Button button1;
     private Swing.ButtonMenu buttonMenu1;
+    private Swing.MyTextField cmdKeyField;
+    private Swing.Button cmdVerify;
     private Swing.ImageAvatar imageAvatar1;
     private javax.swing.JLabel jLabel1;
     private javax.swing.JLabel jLabel2;
@@ -253,16 +314,11 @@ public class Onboarding extends javax.swing.JPanel {
     private javax.swing.JLabel jLabel5;
     private javax.swing.JLabel jLabel6;
     private javax.swing.JLabel jLabel7;
-    private javax.swing.JLabel jLabel8;
-    private javax.swing.JLabel jLabel9;
     private javax.swing.JPanel jPanel1;
     private javax.swing.JPanel jPanel2;
     private javax.swing.JPanel jPanel3;
     private javax.swing.JProgressBar jProgressBar1;
     private javax.swing.JTextPane jTextPane1;
     private javax.swing.JTextPane jTextPane2;
-    private Swing.MyTextField myTextField1;
-    private Swing.SwitchButton switchButton1;
-    private Swing.SwitchButton switchButton2;
     // End of variables declaration//GEN-END:variables
 }
