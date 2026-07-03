@@ -4,8 +4,13 @@
  */
 package MainApplication;
 
+import EventInterfaces.PanelSwitcher;
+import Utility.LicenseManager;
 import java.awt.Dimension;
-import javax.swing.JLabel;
+import java.awt.Window;
+import java.io.IOException;
+import javax.swing.JFrame;
+import javax.swing.SwingUtilities;
 
 /**
  *
@@ -16,11 +21,23 @@ public class InfoPanel extends javax.swing.JPanel {
     /**
      * Creates new form InfoPanel
      */
+    
+    
+    // Add this near the top of InfoPanel.java
+    private String currentKeyToSave;
+
+// Add this method
+    public void setLicenseKeyToSave(String key) {
+        this.currentKeyToSave = key;
+    }
+ 
     public InfoPanel() {
         initComponents();
         setSize(new Dimension(806, 513));
+        
     }
     
+  
   
     /**
  * Populates the UI labels with validated data from the database.
@@ -55,6 +72,26 @@ public void setShopDetails(String owner, String shop, String city, String provin
     this.revalidate();
     this.repaint();
 }
+    
+    public void Dasboard(){
+        MainApplication app  = new MainApplication();
+        
+        Window cmdWindow = SwingUtilities.getWindowAncestor(this);
+        if(cmdWindow instanceof JFrame frame){
+            frame = (JFrame) cmdWindow;
+            
+            frame.getContentPane().removeAll();
+            frame.getContentPane().add(app);
+            frame.revalidate();
+            frame.repaint();
+            frame.pack();
+        
+            frame.setUndecorated(true);
+            frame.setExtendedState(JFrame.MAXIMIZED_BOTH);
+        }
+    }
+        
+
     /**
      * This method is called from within the constructor to initialize the form.
      * WARNING: Do NOT modify this code. The content of this method is always
@@ -75,7 +112,7 @@ public void setShopDetails(String owner, String shop, String city, String provin
         cmdPlan = new javax.swing.JLabel();
         cmdStatus = new javax.swing.JLabel();
         cmdDate = new javax.swing.JLabel();
-        button1 = new Swing.Button();
+        cmdYes = new Swing.Button();
         jPanel2 = new javax.swing.JPanel();
         imageAvatar1 = new Swing.ImageAvatar();
         jLabel12 = new javax.swing.JLabel();
@@ -94,6 +131,7 @@ public void setShopDetails(String owner, String shop, String city, String provin
 
         cmdShop.setFont(new java.awt.Font("Liberation Sans", 1, 18)); // NOI18N
         cmdShop.setForeground(new java.awt.Color(17, 29, 20));
+        cmdShop.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
         cmdShop.setText(" Shop Name");
 
         jLabel2.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
@@ -129,10 +167,11 @@ public void setShopDetails(String owner, String shop, String city, String provin
         cmdDate.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
         cmdDate.setText(" License Expirary Date");
 
-        button1.setBackground(new java.awt.Color(51, 51, 51));
-        button1.setForeground(new java.awt.Color(157, 220, 86));
-        button1.setText("YES!");
-        button1.setFont(new java.awt.Font("Liberation Sans", 1, 15)); // NOI18N
+        cmdYes.setBackground(new java.awt.Color(51, 51, 51));
+        cmdYes.setForeground(new java.awt.Color(157, 220, 86));
+        cmdYes.setText("YES!");
+        cmdYes.setFont(new java.awt.Font("Liberation Sans", 1, 15)); // NOI18N
+        cmdYes.addActionListener(this::cmdYesActionPerformed);
 
         jPanel2.setBackground(new java.awt.Color(17, 29, 20));
 
@@ -159,9 +198,7 @@ public void setShopDetails(String owner, String shop, String city, String provin
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addGroup(jPanel2Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                     .addComponent(jLabel12, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                    .addGroup(jPanel2Layout.createSequentialGroup()
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                        .addComponent(jTextPane1, javax.swing.GroupLayout.PREFERRED_SIZE, 670, javax.swing.GroupLayout.PREFERRED_SIZE)))
+                    .addComponent(jTextPane1, javax.swing.GroupLayout.PREFERRED_SIZE, 670, javax.swing.GroupLayout.PREFERRED_SIZE))
                 .addContainerGap())
         );
         jPanel2Layout.setVerticalGroup(
@@ -189,7 +226,7 @@ public void setShopDetails(String owner, String shop, String city, String provin
                 .addGroup(jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                     .addGroup(jPanel1Layout.createSequentialGroup()
                         .addGap(16, 16, 16)
-                        .addComponent(button1, javax.swing.GroupLayout.PREFERRED_SIZE, 401, javax.swing.GroupLayout.PREFERRED_SIZE)
+                        .addComponent(cmdYes, javax.swing.GroupLayout.PREFERRED_SIZE, 401, javax.swing.GroupLayout.PREFERRED_SIZE)
                         .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, 11, javax.swing.GroupLayout.PREFERRED_SIZE))
                     .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                         .addGroup(jPanel1Layout.createSequentialGroup()
@@ -232,8 +269,8 @@ public void setShopDetails(String owner, String shop, String city, String provin
                     .addComponent(cmdDate)
                     .addComponent(cmdStatus))
                 .addGap(39, 39, 39)
-                .addComponent(button1, javax.swing.GroupLayout.PREFERRED_SIZE, 44, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, 83, Short.MAX_VALUE)
+                .addComponent(cmdYes, javax.swing.GroupLayout.PREFERRED_SIZE, 44, javax.swing.GroupLayout.PREFERRED_SIZE)
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, 88, Short.MAX_VALUE)
                 .addComponent(jPanel2, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
         );
 
@@ -241,7 +278,7 @@ public void setShopDetails(String owner, String shop, String city, String provin
         this.setLayout(layout);
         layout.setHorizontalGroup(
             layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addComponent(jPanel1, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
+            .addComponent(jPanel1, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
         );
         layout.setVerticalGroup(
             layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
@@ -249,9 +286,22 @@ public void setShopDetails(String owner, String shop, String city, String provin
         );
     }// </editor-fold>//GEN-END:initComponents
 
+    private void cmdYesActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdYesActionPerformed
+try {
+    String owner = cmdOwner.getText().replace("Owner: ", "");
+        String shop = cmdShop.getText();   
+    // Save the key locally
+        if (currentKeyToSave != null) {
+           Utility.LicenseManager.saveLicenseData(currentKeyToSave, owner, shop);
+        }
+        Dasboard(); 
+    } catch (Exception e) {
+        raven.toast.Notifications.getInstance().show(raven.toast.Notifications.Type.ERROR, "Could not save session.");
+    }
+    }//GEN-LAST:event_cmdYesActionPerformed
+
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
-    private Swing.Button button1;
     private javax.swing.JLabel cmdCity;
     private javax.swing.JLabel cmdDate;
     private javax.swing.JLabel cmdOwner;
@@ -260,6 +310,7 @@ public void setShopDetails(String owner, String shop, String city, String provin
     private javax.swing.JLabel cmdSaleVolume;
     private javax.swing.JLabel cmdShop;
     private javax.swing.JLabel cmdStatus;
+    private Swing.Button cmdYes;
     private Swing.ImageAvatar imageAvatar1;
     private javax.swing.JLabel jLabel1;
     private javax.swing.JLabel jLabel12;

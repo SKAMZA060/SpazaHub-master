@@ -4,6 +4,15 @@
  */
 package UIDesigns;
 
+import java.awt.Color;
+import java.awt.event.ActionListener;
+import javax.swing.BoxLayout;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTable;
+import javax.swing.JTextArea;
+import javax.swing.JTextField;
+
 /**
  *
  * @author Kamogelo
@@ -13,12 +22,40 @@ public class ItemScanner extends javax.swing.JPanel {
     /**
      * Creates new form ItemScanner
      */
+    // new container
+
     public ItemScanner() {
         initComponents();
         txt.setEditable(false);
         txt.setFocusable(false);
+        
+               
     }
 
+   
+  
+    
+    public String BardoceField(){
+        
+        return cmdBarcodField.getText().trim();
+    }
+    
+    public JTextField getField(){
+        return cmdBarcodField;
+    }
+    public void addScanActionListner(ActionListener Listener){
+        cmdScan.addActionListener(Listener);
+    }
+    public void addClearActionListner(ActionListener Listener){
+        cmdClear.addActionListener(Listener);
+    }
+    
+    public JTextArea getTextArea(){
+        return txt;
+    }
+    
+    
+    
     /**
      * This method is called from within the constructor to initialize the form.
      * WARNING: Do NOT modify this code. The content of this method is always
@@ -31,14 +68,13 @@ public class ItemScanner extends javax.swing.JPanel {
         jPanel1 = new javax.swing.JPanel();
         jPanel2 = new javax.swing.JPanel();
         cmdBarcodField = new Swing.MyTextField();
-        button1 = new Swing.Button();
+        cmdScan = new Swing.Button();
         panelRound1 = new Swing.PanelRound();
         jLabel2 = new javax.swing.JLabel();
-        scannedItem1 = new UIDesigns.ScannedItem();
         jPanel3 = new javax.swing.JPanel();
         scroll = new javax.swing.JScrollPane();
         txt = new javax.swing.JTextArea();
-        buttonMenu1 = new Swing.ButtonMenu();
+        cmdClear = new Swing.ButtonMenu();
         jLabel1 = new javax.swing.JLabel();
 
         jPanel1.setBackground(new java.awt.Color(255, 255, 255));
@@ -51,11 +87,11 @@ public class ItemScanner extends javax.swing.JPanel {
         cmdBarcodField.setHint("0005565465498987");
         cmdBarcodField.setHintColor(new java.awt.Color(0, 153, 102));
 
-        button1.setBackground(new java.awt.Color(0, 102, 102));
-        button1.setForeground(new java.awt.Color(255, 255, 255));
-        button1.setText("Scan Barcode");
-        button1.setEffectColor(new java.awt.Color(51, 153, 0));
-        button1.setFont(new java.awt.Font("SansSerif", 1, 14)); // NOI18N
+        cmdScan.setBackground(new java.awt.Color(0, 102, 102));
+        cmdScan.setForeground(new java.awt.Color(255, 255, 255));
+        cmdScan.setText("Scan Barcode");
+        cmdScan.setEffectColor(new java.awt.Color(51, 153, 0));
+        cmdScan.setFont(new java.awt.Font("SansSerif", 1, 14)); // NOI18N
 
         panelRound1.setBackground(new java.awt.Color(244, 244, 244));
 
@@ -70,7 +106,7 @@ public class ItemScanner extends javax.swing.JPanel {
             panelRound1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
             .addGroup(panelRound1Layout.createSequentialGroup()
                 .addContainerGap()
-                .addComponent(jLabel2, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                .addComponent(jLabel2, javax.swing.GroupLayout.DEFAULT_SIZE, 598, Short.MAX_VALUE)
                 .addContainerGap())
         );
         panelRound1Layout.setVerticalGroup(
@@ -85,12 +121,11 @@ public class ItemScanner extends javax.swing.JPanel {
             .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, jPanel2Layout.createSequentialGroup()
                 .addContainerGap()
                 .addGroup(jPanel2Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.TRAILING)
-                    .addComponent(scannedItem1, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                     .addComponent(panelRound1, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                     .addGroup(jPanel2Layout.createSequentialGroup()
                         .addComponent(cmdBarcodField, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                         .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(button1, javax.swing.GroupLayout.PREFERRED_SIZE, 149, javax.swing.GroupLayout.PREFERRED_SIZE)))
+                        .addComponent(cmdScan, javax.swing.GroupLayout.PREFERRED_SIZE, 149, javax.swing.GroupLayout.PREFERRED_SIZE)))
                 .addGap(14, 14, 14))
         );
         jPanel2Layout.setVerticalGroup(
@@ -98,12 +133,10 @@ public class ItemScanner extends javax.swing.JPanel {
             .addGroup(jPanel2Layout.createSequentialGroup()
                 .addGap(15, 15, 15)
                 .addComponent(panelRound1, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
-                .addComponent(scannedItem1, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addGap(18, 21, Short.MAX_VALUE)
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                 .addGroup(jPanel2Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING, false)
                     .addComponent(cmdBarcodField, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                    .addComponent(button1, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
+                    .addComponent(cmdScan, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
                 .addContainerGap())
         );
 
@@ -113,16 +146,16 @@ public class ItemScanner extends javax.swing.JPanel {
         scroll.setBackground(new java.awt.Color(255, 255, 255));
         scroll.setBorder(null);
 
+        txt.setEditable(false);
+        txt.setBackground(new java.awt.Color(255, 255, 255));
         txt.setColumns(20);
         txt.setRows(5);
         scroll.setViewportView(txt);
 
         jPanel3.add(scroll, java.awt.BorderLayout.CENTER);
 
-        buttonMenu1.setBackground(new java.awt.Color(255, 255, 255));
-        buttonMenu1.setForeground(new java.awt.Color(0, 0, 0));
-        buttonMenu1.setText("Clear all");
-        buttonMenu1.setEffectColor(new java.awt.Color(0, 153, 51));
+        cmdClear.setText("Clear all");
+        cmdClear.setEffectColor(new java.awt.Color(0, 153, 51));
 
         jLabel1.setFont(new java.awt.Font("SansSerif", 0, 12)); // NOI18N
         jLabel1.setText(" Scanned Items (0 items)");
@@ -132,11 +165,11 @@ public class ItemScanner extends javax.swing.JPanel {
         jPanel1Layout.setHorizontalGroup(
             jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
             .addComponent(jPanel2, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-            .addComponent(jPanel3, javax.swing.GroupLayout.DEFAULT_SIZE, 597, Short.MAX_VALUE)
+            .addComponent(jPanel3, javax.swing.GroupLayout.DEFAULT_SIZE, 630, Short.MAX_VALUE)
             .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, jPanel1Layout.createSequentialGroup()
                 .addComponent(jLabel1, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(buttonMenu1, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
+                .addComponent(cmdClear, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
         );
         jPanel1Layout.setVerticalGroup(
             jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
@@ -144,9 +177,9 @@ public class ItemScanner extends javax.swing.JPanel {
                 .addComponent(jPanel2, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addGroup(jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                    .addComponent(buttonMenu1, javax.swing.GroupLayout.PREFERRED_SIZE, 20, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(cmdClear, javax.swing.GroupLayout.PREFERRED_SIZE, 20, javax.swing.GroupLayout.PREFERRED_SIZE)
                     .addComponent(jLabel1))
-                .addComponent(jPanel3, javax.swing.GroupLayout.DEFAULT_SIZE, 262, Short.MAX_VALUE))
+                .addComponent(jPanel3, javax.swing.GroupLayout.DEFAULT_SIZE, 283, Short.MAX_VALUE))
         );
 
         javax.swing.GroupLayout layout = new javax.swing.GroupLayout(this);
@@ -165,16 +198,15 @@ public class ItemScanner extends javax.swing.JPanel {
 
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
-    private Swing.Button button1;
-    private Swing.ButtonMenu buttonMenu1;
     private Swing.MyTextField cmdBarcodField;
+    private Swing.ButtonMenu cmdClear;
+    private Swing.Button cmdScan;
     private javax.swing.JLabel jLabel1;
     private javax.swing.JLabel jLabel2;
     private javax.swing.JPanel jPanel1;
     private javax.swing.JPanel jPanel2;
     private javax.swing.JPanel jPanel3;
     private Swing.PanelRound panelRound1;
-    private UIDesigns.ScannedItem scannedItem1;
     private javax.swing.JScrollPane scroll;
     private javax.swing.JTextArea txt;
     // End of variables declaration//GEN-END:variables

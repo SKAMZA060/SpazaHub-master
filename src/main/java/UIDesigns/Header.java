@@ -4,6 +4,12 @@
  */
 package UIDesigns;
 
+import Swing.DotLabel;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import javax.swing.JLabel;
+import javax.swing.Timer;
+
 /**
  *
  * @author Kamogelo
@@ -13,10 +19,47 @@ public class Header extends javax.swing.JPanel {
     /**
      * Creates new form Header
      */
+    
+    private Timer timer;
     public Header() {
         initComponents();
+        updateDateTime();
+        startClock();
     }
-
+    
+    // Method to get formatted date and time
+    private String getFormattedDateTime() {
+        LocalDateTime now = LocalDateTime.now();
+        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("HH:mm · EEE dd MMM");
+        return now.format(formatter);
+    }
+    
+    // Method to update the JLabel with current date/time
+    private void updateDateTime() {
+        lbDate.setText(getFormattedDateTime());
+    }
+    
+    // Method to start the clock (updates every minute)
+    private void startClock() {
+        timer = new Timer(60000, e -> updateDateTime()); // Update every 60 seconds
+        timer.start();
+    }
+    
+    // Optional: Stop the clock when component is destroyed
+    @Override
+    public void removeNotify() {
+        super.removeNotify();
+        if (timer != null) {
+            timer.stop();
+        }
+    }
+    
+ 
+public void setShopDetails(String shopName, String ownerName) {
+ lbShopTitle.setText(shopName);
+    lbShopLetter.setText(shopName.substring(0, 1).toUpperCase());
+    lbOwnerName.setText(ownerName);
+}
     /**
      * This method is called from within the constructor to initialize the form.
      * WARNING: Do NOT modify this code. The content of this method is always
@@ -27,16 +70,16 @@ public class Header extends javax.swing.JPanel {
     private void initComponents() {
 
         jPanel1 = new javax.swing.JPanel();
-        lbStatus = new Swing.DotLabel();
+        lbOwnerName = new Swing.DotLabel();
         panelRound1 = new Swing.PanelRound();
         lbShopLetter = new javax.swing.JLabel();
         lbShopTitle = new javax.swing.JLabel();
-        jLabel1 = new javax.swing.JLabel();
+        lbDate = new javax.swing.JLabel();
 
         jPanel1.setBackground(new java.awt.Color(255, 255, 255));
 
-        lbStatus.setDotColor(new java.awt.Color(0, 153, 51));
-        lbStatus.setFont(new java.awt.Font("SansSerif", 0, 11)); // NOI18N
+        lbOwnerName.setDotColor(new java.awt.Color(0, 153, 51));
+        lbOwnerName.setFont(new java.awt.Font("SansSerif", 0, 11)); // NOI18N
 
         panelRound1.setBackground(new java.awt.Color(0, 153, 51));
 
@@ -62,7 +105,7 @@ public class Header extends javax.swing.JPanel {
         lbShopTitle.setFont(new java.awt.Font("SansSerif", 1, 18)); // NOI18N
         lbShopTitle.setText("SpazaShop Name");
 
-        jLabel1.setText("14:41 · Sun 26 Apr");
+        lbDate.setText("14:41 · Sun 26 Apr");
 
         javax.swing.GroupLayout jPanel1Layout = new javax.swing.GroupLayout(jPanel1);
         jPanel1.setLayout(jPanel1Layout);
@@ -75,9 +118,9 @@ public class Header extends javax.swing.JPanel {
                 .addGroup(jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                     .addComponent(lbShopTitle, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                     .addGroup(jPanel1Layout.createSequentialGroup()
-                        .addComponent(lbStatus, javax.swing.GroupLayout.DEFAULT_SIZE, 684, Short.MAX_VALUE)
+                        .addComponent(lbOwnerName, javax.swing.GroupLayout.DEFAULT_SIZE, 684, Short.MAX_VALUE)
                         .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(jLabel1, javax.swing.GroupLayout.PREFERRED_SIZE, 133, javax.swing.GroupLayout.PREFERRED_SIZE))))
+                        .addComponent(lbDate, javax.swing.GroupLayout.PREFERRED_SIZE, 133, javax.swing.GroupLayout.PREFERRED_SIZE))))
         );
         jPanel1Layout.setVerticalGroup(
             jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
@@ -89,8 +132,8 @@ public class Header extends javax.swing.JPanel {
                         .addComponent(lbShopTitle, javax.swing.GroupLayout.PREFERRED_SIZE, 21, javax.swing.GroupLayout.PREFERRED_SIZE)
                         .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                         .addGroup(jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.TRAILING)
-                            .addComponent(lbStatus, javax.swing.GroupLayout.PREFERRED_SIZE, 27, javax.swing.GroupLayout.PREFERRED_SIZE)
-                            .addComponent(jLabel1))
+                            .addComponent(lbOwnerName, javax.swing.GroupLayout.PREFERRED_SIZE, 27, javax.swing.GroupLayout.PREFERRED_SIZE)
+                            .addComponent(lbDate))
                         .addGap(0, 0, Short.MAX_VALUE)))
                 .addGap(0, 0, Short.MAX_VALUE))
         );
@@ -111,11 +154,23 @@ public class Header extends javax.swing.JPanel {
 
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
-    private javax.swing.JLabel jLabel1;
     private javax.swing.JPanel jPanel1;
+    private javax.swing.JLabel lbDate;
+    private Swing.DotLabel lbOwnerName;
     private javax.swing.JLabel lbShopLetter;
     private javax.swing.JLabel lbShopTitle;
-    private Swing.DotLabel lbStatus;
     private Swing.PanelRound panelRound1;
     // End of variables declaration//GEN-END:variables
+
+    public void setLbOwnerName(DotLabel lbOwnerName) {
+        this.lbOwnerName = lbOwnerName;
+    }
+
+    public void setLbShopLetter(JLabel lbShopLetter) {
+        this.lbShopLetter = lbShopLetter;
+    }
+
+    public void setLbShopTitle(JLabel lbShopTitle) {
+        this.lbShopTitle = lbShopTitle;
+    }
 }

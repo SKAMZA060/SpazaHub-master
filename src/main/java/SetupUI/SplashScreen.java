@@ -4,11 +4,7 @@
  */
 package SetupUI;
 
-import MainApplication.Main;
 import MainApplication.Onboarding;
-import java.awt.Dimension;
-import java.awt.Image;
-import javax.swing.ImageIcon;
 
 /**
  *
@@ -36,9 +32,9 @@ public class SplashScreen extends javax.swing.JDialog {
     private void initComponents() {
 
         jPanel1 = new javax.swing.JPanel();
-        cmdImg = new Swing.ImageAvatar();
         cmdprogress = new Swing.CustomerBar();
         lbTask = new javax.swing.JLabel();
+        jLabel1 = new javax.swing.JLabel();
 
         setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
         setUndecorated(true);
@@ -48,42 +44,45 @@ public class SplashScreen extends javax.swing.JDialog {
             }
         });
 
-        jPanel1.setBackground(new java.awt.Color(255, 255, 255));
+        jPanel1.setBackground(new java.awt.Color(17, 29, 20));
 
-        cmdImg.setIcon(new javax.swing.ImageIcon(getClass().getResource("/images/Gemini_Generated_Image_6c6ywp6c6ywp6c6y.png"))); // NOI18N
-
+        lbTask.setFont(new java.awt.Font("Liberation Sans", 1, 15)); // NOI18N
+        lbTask.setForeground(new java.awt.Color(183, 255, 100));
         lbTask.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
         lbTask.setText("Loading.....");
+
+        jLabel1.setIcon(new javax.swing.ImageIcon(getClass().getResource("/images/Screenshot from 2026-07-01 21-34-05.png"))); // NOI18N
 
         javax.swing.GroupLayout jPanel1Layout = new javax.swing.GroupLayout(jPanel1);
         jPanel1.setLayout(jPanel1Layout);
         jPanel1Layout.setHorizontalGroup(
             jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addComponent(cmdImg, javax.swing.GroupLayout.Alignment.TRAILING, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-            .addComponent(lbTask, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+            .addComponent(jLabel1, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
             .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, jPanel1Layout.createSequentialGroup()
-                .addContainerGap(260, Short.MAX_VALUE)
+                .addContainerGap()
+                .addComponent(lbTask, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                .addContainerGap())
+            .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, jPanel1Layout.createSequentialGroup()
+                .addContainerGap(javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                 .addComponent(cmdprogress, javax.swing.GroupLayout.PREFERRED_SIZE, 316, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addGap(254, 254, 254))
+                .addGap(269, 269, 269))
         );
         jPanel1Layout.setVerticalGroup(
             jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
             .addGroup(jPanel1Layout.createSequentialGroup()
-                .addComponent(cmdImg, javax.swing.GroupLayout.DEFAULT_SIZE, 449, Short.MAX_VALUE)
+                .addComponent(jLabel1, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addComponent(lbTask)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addComponent(cmdprogress, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addGap(23, 23, 23))
+                .addContainerGap())
         );
 
         javax.swing.GroupLayout layout = new javax.swing.GroupLayout(getContentPane());
         getContentPane().setLayout(layout);
         layout.setHorizontalGroup(
             layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGroup(layout.createSequentialGroup()
-                .addComponent(jPanel1, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                .addGap(0, 0, 0))
+            .addComponent(jPanel1, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
         );
         layout.setVerticalGroup(
             layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
@@ -97,49 +96,33 @@ public class SplashScreen extends javax.swing.JDialog {
     }// </editor-fold>//GEN-END:initComponents
 
     private void formWindowOpened(java.awt.event.WindowEvent evt) {//GEN-FIRST:event_formWindowOpened
-        // TODO add your handling code here:
- 
-        new Thread(new Runnable() {
-            @Override
-            public void run() {
-                try{
-                   doTask("Checking Internet Connection...",10);
-                   doTask("Checking DataBase Connection...",20);
-                   doTask("Checking Hardware Connection...",30);
-                   doTask("Testing Hardware Connection...",40);
-                   doTask("Testing Hardware Connection...",50);
-                   doTask("Testing Hardware Connection...",60);
-                   doTask("Testing Hardware Connection...",70);
-                   doTask("Testing Hardware Connection...",80);
-                   doTask("Testing Hardware Connection...",90);
-                   doTask("Checking Overall Perfomance Connection...",100);
-                   
-                   Thread.sleep(300); 
-            
-            // IMPORTANT: Jump back to the UI thread to switch windows safely
-         java.awt.EventQueue.invokeLater(() -> {
-          // 1. Close the splash screen
-            dispose();    
-
-            // 2. Create a JFrame to hold your Onboarding JPanel
-            javax.swing.JFrame frame = new javax.swing.JFrame("SpazaHub");
-            frame.setDefaultCloseOperation(javax.swing.JFrame.EXIT_ON_CLOSE);
-            frame.setUndecorated(true);
-            // 3. Add the Onboarding panel to the frame
-            Onboarding onboardingPanel = new Onboarding();
-            frame.add(onboardingPanel);
-
-            // 4. Size and display the frame
-            frame.pack();
-            frame.setLocationRelativeTo(null); // Center on screen
-            frame.setVisible(true);
-        });
-                }catch(Exception e){
-                    
-                }
+  new Thread(new Runnable() {
+        @Override
+        public void run() {
+            try{
+                doTask("Checking Internet Connection...",10);
+                doTask("Checking DataBase Connection...",20);
+                doTask("Checking Hardware Connection...",30);
+                doTask("Testing Hardware Connection...",40);
+                doTask("Testing Hardware Connection...",50);
+                doTask("Testing Hardware Connection...",60);
+                doTask("Testing Hardware Connection...",70);
+                doTask("Testing Hardware Connection...",80);
+                doTask("Testing Hardware Connection...",90);
+                doTask("Checking Overall Perfomance Connection...",100);
+               
+                Thread.sleep(300); 
+        
+                // Safely close the splash screen on the UI thread
+                java.awt.EventQueue.invokeLater(() -> {
+                    dispose(); 
+                });
+                
+            }catch(Exception e){
+                e.printStackTrace();
             }
-        }).start();
-           
+        }
+    }).start();
     }//GEN-LAST:event_formWindowOpened
 
     /**
@@ -176,8 +159,8 @@ public class SplashScreen extends javax.swing.JDialog {
 }
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
-    private Swing.ImageAvatar cmdImg;
     private Swing.CustomerBar cmdprogress;
+    private javax.swing.JLabel jLabel1;
     private javax.swing.JPanel jPanel1;
     private javax.swing.JLabel lbTask;
     // End of variables declaration//GEN-END:variables

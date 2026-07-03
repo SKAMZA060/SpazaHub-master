@@ -38,31 +38,31 @@
           <Group type="103" groupAlignment="0" attributes="0">
               <Group type="102" attributes="0">
                   <Group type="103" groupAlignment="0" attributes="0">
-                      <Component id="jLabel1" max="32767" attributes="0"/>
-                      <Component id="jLabel2" pref="391" max="32767" attributes="0"/>
+                      <Component id="lbItemName" max="32767" attributes="0"/>
+                      <Component id="lbItemBarcode" max="32767" attributes="0"/>
                   </Group>
                   <EmptySpace min="-2" max="-2" attributes="0"/>
-                  <Component id="quantitySpinner1" min="-2" max="-2" attributes="0"/>
+                  <Component id="cmdQuantity" min="-2" max="-2" attributes="0"/>
                   <EmptySpace type="separate" min="-2" max="-2" attributes="0"/>
-                  <Component id="jLabel3" pref="84" max="32767" attributes="0"/>
+                  <Component id="lbItemPrice" max="32767" attributes="0"/>
                   <EmptySpace min="-2" max="-2" attributes="0"/>
-                  <Component id="buttonMenu1" min="-2" max="-2" attributes="0"/>
+                  <Component id="cmdRemoveItem" min="-2" max="-2" attributes="0"/>
               </Group>
           </Group>
         </DimensionLayout>
         <DimensionLayout dim="1">
           <Group type="103" groupAlignment="0" attributes="0">
               <Group type="102" alignment="0" attributes="0">
-                  <Component id="jLabel1" min="-2" pref="26" max="-2" attributes="0"/>
+                  <Component id="lbItemName" min="-2" pref="26" max="-2" attributes="0"/>
                   <EmptySpace max="32767" attributes="0"/>
-                  <Component id="jLabel2" min="-2" max="-2" attributes="0"/>
+                  <Component id="lbItemBarcode" min="-2" max="-2" attributes="0"/>
               </Group>
               <Group type="102" alignment="0" attributes="0">
                   <EmptySpace min="-2" pref="7" max="-2" attributes="0"/>
                   <Group type="103" groupAlignment="0" attributes="0">
-                      <Component id="quantitySpinner1" min="-2" pref="34" max="-2" attributes="0"/>
-                      <Component id="jLabel3" alignment="0" min="-2" pref="34" max="-2" attributes="0"/>
-                      <Component id="buttonMenu1" min="-2" max="-2" attributes="0"/>
+                      <Component id="cmdQuantity" min="-2" pref="34" max="-2" attributes="0"/>
+                      <Component id="lbItemPrice" alignment="0" min="-2" pref="34" max="-2" attributes="0"/>
+                      <Component id="cmdRemoveItem" min="-2" max="-2" attributes="0"/>
                   </Group>
                   <EmptySpace max="-2" attributes="0"/>
               </Group>
@@ -70,7 +70,7 @@
         </DimensionLayout>
       </Layout>
       <SubComponents>
-        <Component class="javax.swing.JLabel" name="jLabel1">
+        <Component class="javax.swing.JLabel" name="lbItemName">
           <Properties>
             <Property name="font" type="java.awt.Font" editor="org.netbeans.beaninfo.editors.FontEditor">
               <Font name="Nimbus Sans" size="12" style="0"/>
@@ -78,7 +78,7 @@
             <Property name="text" type="java.lang.String" value=" Coca-Cola 440ml"/>
           </Properties>
         </Component>
-        <Component class="javax.swing.JLabel" name="jLabel2">
+        <Component class="javax.swing.JLabel" name="lbItemBarcode">
           <Properties>
             <Property name="font" type="java.awt.Font" editor="org.netbeans.beaninfo.editors.FontEditor">
               <Font name="Nimbus Sans" size="12" style="0"/>
@@ -86,17 +86,17 @@
             <Property name="text" type="java.lang.String" value=" Barcode Number: 6001251001476"/>
           </Properties>
         </Component>
-        <Component class="Swing.ButtonMenu" name="buttonMenu1">
+        <Component class="Swing.ButtonMenu" name="cmdRemoveItem">
           <Properties>
             <Property name="text" type="java.lang.String" value="X"/>
           </Properties>
         </Component>
-        <Component class="javax.swing.JLabel" name="jLabel3">
+        <Component class="javax.swing.JLabel" name="lbItemPrice">
           <Properties>
             <Property name="text" type="java.lang.String" value="R18.00 "/>
           </Properties>
         </Component>
-        <Component class="Swing.QuantitySpinner" name="quantitySpinner1">
+        <Component class="Swing.QuantitySpinner" name="cmdQuantity">
         </Component>
       </SubComponents>
     </Container>

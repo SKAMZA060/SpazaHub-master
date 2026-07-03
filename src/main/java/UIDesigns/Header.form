@@ -46,9 +46,9 @@
                   <Group type="103" groupAlignment="0" attributes="0">
                       <Component id="lbShopTitle" max="32767" attributes="0"/>
                       <Group type="102" attributes="0">
-                          <Component id="lbStatus" pref="684" max="32767" attributes="0"/>
+                          <Component id="lbOwnerName" pref="684" max="32767" attributes="0"/>
                           <EmptySpace min="-2" max="-2" attributes="0"/>
-                          <Component id="jLabel1" min="-2" pref="133" max="-2" attributes="0"/>
+                          <Component id="lbDate" min="-2" pref="133" max="-2" attributes="0"/>
                       </Group>
                   </Group>
               </Group>
@@ -64,8 +64,8 @@
                           <Component id="lbShopTitle" min="-2" pref="21" max="-2" attributes="0"/>
                           <EmptySpace max="-2" attributes="0"/>
                           <Group type="103" groupAlignment="1" attributes="0">
-                              <Component id="lbStatus" min="-2" pref="27" max="-2" attributes="0"/>
-                              <Component id="jLabel1" min="-2" max="-2" attributes="0"/>
+                              <Component id="lbOwnerName" min="-2" pref="27" max="-2" attributes="0"/>
+                              <Component id="lbDate" min="-2" max="-2" attributes="0"/>
                           </Group>
                           <EmptySpace min="0" pref="0" max="32767" attributes="0"/>
                       </Group>
@@ -76,7 +76,7 @@
         </DimensionLayout>
       </Layout>
       <SubComponents>
-        <Component class="Swing.DotLabel" name="lbStatus">
+        <Component class="Swing.DotLabel" name="lbOwnerName">
           <Properties>
             <Property name="dotColor" type="java.awt.Color" editor="org.netbeans.beaninfo.editors.ColorEditor">
               <Color blue="33" green="99" red="0" type="rgb"/>
@@ -132,7 +132,7 @@
             <Property name="text" type="java.lang.String" value="SpazaShop Name"/>
           </Properties>
         </Component>
-        <Component class="javax.swing.JLabel" name="jLabel1">
+        <Component class="javax.swing.JLabel" name="lbDate">
           <Properties>
             <Property name="text" type="java.lang.String" value="14:41 &#xb7; Sun 26 Apr"/>
           </Properties>

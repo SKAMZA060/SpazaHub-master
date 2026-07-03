@@ -4,6 +4,15 @@
  */
 package UIDesigns;
 
+import Service.CartService;
+import java.awt.Container;
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
+import java.math.BigDecimal;
+import java.util.List;
+import model.ModelCartItem;
+import model.ModelProduct;
+
 /**
  *
  * @author kamogelo-sekati
@@ -13,9 +22,50 @@ public class ItemQuantity extends javax.swing.JPanel {
     /**
      * Creates new form ItemQuantity
      */
-    public ItemQuantity() {
+    
+    
+     private final CartService cartService;
+    private ModelCartItem currentItem;
+    private Runnable onUpdate; // callback to refresh parent
+
+    public ItemQuantity(CartService service, ModelCartItem item, Runnable onUpdate) {
+        this.cartService = service;
+        this.onUpdate = onUpdate;
         initComponents();
+        displayItem(item);
+        setupListeners();
     }
+
+    private void displayItem(ModelCartItem item) {
+        if (item == null) return;
+        this.currentItem = item;
+        ModelProduct product = item.GetProduct();
+        lbItemBarcode.setText(product.getBarcode());
+        lbItemName.setText(product.getProductName());
+        lbItemPrice.setText("R" + product.getUnitPrice());
+        cmdQuantity.setQuantity(item.getQuantity());
+    }
+
+    private void setupListeners() {
+        cmdQuantity.addChangeListener(e -> {
+            if (currentItem == null) return;
+            int newQty = cmdQuantity.getQuantity();
+            cartService.updateQuantity(currentItem.GetProduct().getId(), newQty);
+            currentItem.setQuantity(newQty);
+            if (onUpdate != null) onUpdate.run();
+        });
+
+        cmdRemoveItem.addActionListener(e -> {
+            if (currentItem == null) return;
+            cartService.removeFromCart(currentItem.GetProduct().getId());
+            if (onUpdate != null) onUpdate.run();
+        });
+    }
+    
+    public void updateQuantity(int newQty) {
+        cmdQuantity.setQuantity(newQty);
+    }     
+   
 
     /**
      * This method is called from within the constructor to initialize the form.
@@ -27,23 +77,23 @@ public class ItemQuantity extends javax.swing.JPanel {
     private void initComponents() {
 
         jPanel1 = new javax.swing.JPanel();
-        jLabel1 = new javax.swing.JLabel();
-        jLabel2 = new javax.swing.JLabel();
-        buttonMenu1 = new Swing.ButtonMenu();
-        jLabel3 = new javax.swing.JLabel();
-        quantitySpinner1 = new Swing.QuantitySpinner();
+        lbItemName = new javax.swing.JLabel();
+        lbItemBarcode = new javax.swing.JLabel();
+        cmdRemoveItem = new Swing.ButtonMenu();
+        lbItemPrice = new javax.swing.JLabel();
+        cmdQuantity = new Swing.QuantitySpinner();
 
         jPanel1.setBackground(new java.awt.Color(255, 255, 255));
 
-        jLabel1.setFont(new java.awt.Font("Nimbus Sans", 0, 12)); // NOI18N
-        jLabel1.setText(" Coca-Cola 440ml");
+        lbItemName.setFont(new java.awt.Font("Nimbus Sans", 0, 12)); // NOI18N
+        lbItemName.setText(" Coca-Cola 440ml");
 
-        jLabel2.setFont(new java.awt.Font("Nimbus Sans", 0, 12)); // NOI18N
-        jLabel2.setText(" Barcode Number: 6001251001476");
+        lbItemBarcode.setFont(new java.awt.Font("Nimbus Sans", 0, 12)); // NOI18N
+        lbItemBarcode.setText(" Barcode Number: 6001251001476");
 
-        buttonMenu1.setText("X");
+        cmdRemoveItem.setText("X");
 
-        jLabel3.setText("R18.00 ");
+        lbItemPrice.setText("R18.00 ");
 
         javax.swing.GroupLayout jPanel1Layout = new javax.swing.GroupLayout(jPanel1);
         jPanel1.setLayout(jPanel1Layout);
@@ -51,27 +101,27 @@ public class ItemQuantity extends javax.swing.JPanel {
             jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
             .addGroup(jPanel1Layout.createSequentialGroup()
                 .addGroup(jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                    .addComponent(jLabel1, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                    .addComponent(jLabel2, javax.swing.GroupLayout.DEFAULT_SIZE, 391, Short.MAX_VALUE))
+                    .addComponent(lbItemName, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                    .addComponent(lbItemBarcode, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(quantitySpinner1, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
+                .addComponent(cmdQuantity, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
                 .addGap(18, 18, 18)
-                .addComponent(jLabel3, javax.swing.GroupLayout.DEFAULT_SIZE, 84, Short.MAX_VALUE)
+                .addComponent(lbItemPrice, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(buttonMenu1, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
+                .addComponent(cmdRemoveItem, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
         );
         jPanel1Layout.setVerticalGroup(
             jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
             .addGroup(jPanel1Layout.createSequentialGroup()
-                .addComponent(jLabel1, javax.swing.GroupLayout.PREFERRED_SIZE, 26, javax.swing.GroupLayout.PREFERRED_SIZE)
+                .addComponent(lbItemName, javax.swing.GroupLayout.PREFERRED_SIZE, 26, javax.swing.GroupLayout.PREFERRED_SIZE)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                .addComponent(jLabel2))
+                .addComponent(lbItemBarcode))
             .addGroup(jPanel1Layout.createSequentialGroup()
                 .addGap(7, 7, 7)
                 .addGroup(jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                    .addComponent(quantitySpinner1, javax.swing.GroupLayout.PREFERRED_SIZE, 34, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(jLabel3, javax.swing.GroupLayout.PREFERRED_SIZE, 34, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(buttonMenu1, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
+                    .addComponent(cmdQuantity, javax.swing.GroupLayout.PREFERRED_SIZE, 34, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(lbItemPrice, javax.swing.GroupLayout.PREFERRED_SIZE, 34, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(cmdRemoveItem, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
                 .addContainerGap())
         );
 
@@ -89,11 +139,11 @@ public class ItemQuantity extends javax.swing.JPanel {
 
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
-    private Swing.ButtonMenu buttonMenu1;
-    private javax.swing.JLabel jLabel1;
-    private javax.swing.JLabel jLabel2;
-    private javax.swing.JLabel jLabel3;
+    private Swing.QuantitySpinner cmdQuantity;
+    private Swing.ButtonMenu cmdRemoveItem;
     private javax.swing.JPanel jPanel1;
-    private Swing.QuantitySpinner quantitySpinner1;
+    private javax.swing.JLabel lbItemBarcode;
+    private javax.swing.JLabel lbItemName;
+    private javax.swing.JLabel lbItemPrice;
     // End of variables declaration//GEN-END:variables
 }

@@ -4,7 +4,8 @@
  */
 package MainApplication;
 
-import Service.LicenseService;
+import Service.DatabaseService;
+import java.awt.Dimension;
 import java.awt.EventQueue;
 import java.awt.Window;
 import java.sql.SQLException;
@@ -27,33 +28,38 @@ public class Onboarding extends javax.swing.JPanel {
      */
     
     private final InfoPanel information;
-    private  LicenseService license ;
+    private  DatabaseService license ;
     public Onboarding() {
         initComponents();
         setPreferredSize(new java.awt.Dimension(868, 479));
         try{
-            this.license = new LicenseService();
+            this.license = new DatabaseService();
         }catch(SQLException e){
             e.printStackTrace();
         }
         
+        //Developers License Key
+        cmdKeyField.setText("6D43-98F7--854-B-4A-50");
         
         information  = new InfoPanel();
+  
     }
 
 
     private String CollectLicense(JTextField field){
        return field.getText().trim().toUpperCase();
     }
-    
+   
     private void PerfomSwitch(){
         Window cmdWindow = SwingUtilities.getWindowAncestor(this);
-       
+            
         if(cmdWindow instanceof JFrame frame){
              frame = (JFrame) cmdWindow;
              frame.getContentPane().removeAll();
+             frame.setSize(new Dimension(806, 518));
              frame.getContentPane().add(information);
              
+             frame.setUndecorated(true);
              frame.revalidate();
              frame.repaint();
         
@@ -88,7 +94,7 @@ public class Onboarding extends javax.swing.JPanel {
               info.get("sales"),
             info.get("expiry_date")
         );
-        
+        information.setLicenseKeyToSave(hashKey);
         Notifications.getInstance().show(Notifications.Type.SUCCESS, Notifications.Location.TOP_CENTER,"Key Verified!");
         PerfomSwitch();
         // Only switch on success
