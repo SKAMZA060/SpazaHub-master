@@ -76,7 +76,12 @@
     <artifactId>swing-toast-notifications</artifactId>
     <version>1.0.4</version>
 </dependency>
-        
+        <dependency>
+    <groupId>raven.swing</groupId>
+    <artifactId>spinner-progress</artifactId>
+    <version>1.0.0</version>
+</dependency>
+
         <dependency>
             <groupId>com.mysql</groupId>
             <artifactId>mysql-connector-j</artifactId>

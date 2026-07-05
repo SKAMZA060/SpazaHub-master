@@ -11,6 +11,7 @@ import java.awt.Window;
 import java.io.IOException;
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
+import raven.toast.Notifications;
 
 /**
  *
@@ -22,14 +23,14 @@ public class InfoPanel extends javax.swing.JPanel {
      * Creates new form InfoPanel
      */
     
-    
-    // Add this near the top of InfoPanel.java
+ 
     private String currentKeyToSave;
+private int currentOwnerIdToSave = -1;
 
-// Add this method
-    public void setLicenseKeyToSave(String key) {
-        this.currentKeyToSave = key;
-    }
+public void setLicenseKeyAndOwnerId(String key, int ownerId) {
+    this.currentKeyToSave = key;
+    this.currentOwnerIdToSave = ownerId;
+}
  
     public InfoPanel() {
         initComponents();
@@ -287,16 +288,16 @@ public void setShopDetails(String owner, String shop, String city, String provin
     }// </editor-fold>//GEN-END:initComponents
 
     private void cmdYesActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdYesActionPerformed
-try {
-    String owner = cmdOwner.getText().replace("Owner: ", "");
-        String shop = cmdShop.getText();   
-    // Save the key locally
-        if (currentKeyToSave != null) {
-           Utility.LicenseManager.saveLicenseData(currentKeyToSave, owner, shop);
+   try {
+        String owner = cmdOwner.getText().replace("Owner: ", "");
+        String shop = cmdShop.getText();
+        if (currentKeyToSave != null && currentOwnerIdToSave != -1) {
+            // Now save license key, owner name, shop name, AND owner ID
+            Utility.LicenseManager.saveLicenseData(currentKeyToSave, owner, shop, currentOwnerIdToSave);
         }
-        Dasboard(); 
+        Dasboard();
     } catch (Exception e) {
-        raven.toast.Notifications.getInstance().show(raven.toast.Notifications.Type.ERROR, "Could not save session.");
+        Notifications.getInstance().show(Notifications.Type.ERROR, "Could not save session.");
     }
     }//GEN-LAST:event_cmdYesActionPerformed
 

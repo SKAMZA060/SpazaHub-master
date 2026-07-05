@@ -1,6 +1,5 @@
 package MainApplication;
 
-
 import Service.CartService;
 import Service.ProductService;
 import UIDesigns.ItemQuantity;
@@ -9,66 +8,272 @@ import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.event.ActionEvent;
+import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.util.List;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
+import javax.swing.JButton;
+import javax.swing.JFrame;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
+import modal.PaymentProcessing;
 import model.ModelCartItem;
 import model.ModelProduct;
 import raven.toast.Notifications;
 
-public class MainApplication extends javax.swing.JPanel {
+public class MainApplication extends JPanel {
 
- 
     private ProductService productService;
     private CartService cartService;
-    private int OwnersID = 2;
+    private int OwnersID = -1;
+ 
 
     public MainApplication() {
         Initializers();
         initComponents();
         init();
         setupBarcodeScanner();
-
     }
 
- private void init() {
-    Display();
-    clearCart();
     
-    // Create container for cart items
-    itemsContainer = new JPanel();
-    itemsContainer.setLayout(new BoxLayout(itemsContainer, BoxLayout.Y_AXIS));
-    itemsContainer.setBackground(Color.WHITE);
-    scroll.setViewportView(itemsContainer);
-    scroll.setBorder(null);
     
-    updateCartDisplay();  
+    private void init() {
+        Display();
+        clearCart();
+        Data();
+      
+    }
     
-    itemScanner1.getField().setText("6002222222222");
-     this.addContainerListener(new java.awt.event.ContainerAdapter() {
-        @Override
-        public void componentAdded(java.awt.event.ContainerEvent e) {
-           
-            SwingUtilities.invokeLater(() -> {
-                itemScanner1.getField().requestFocusInWindow();
-            });
+  
+    
+    
+  private void Data(){
+        // Setup cart items container
+        itemsContainer = new JPanel();
+        itemsContainer.setLayout(new BoxLayout(itemsContainer, BoxLayout.Y_AXIS));
+        itemsContainer.setBackground(Color.WHITE);
+        scroll.setViewportView(itemsContainer);
+        scroll.setBorder(null);
+
+        updateCartDisplay();
+
+        // Hide calculator initially
+        calculatorButtons.setVisible(false);
+
+        // Set up calculator button listeners
+        setupCalculatorListeners();
+
+        // Card button -> open payment modal
+        cart11.addCardButtonActionListener(e -> openCardPaymentModal());
+
+        // Cash button -> show calculator
+        cart11.addCashButtonActionListener(e -> showCashCalculator());
+
+
+        // Auto-request focus when panel is added
+        this.addContainerListener(new java.awt.event.ContainerAdapter() {
+            @Override
+            public void componentAdded(java.awt.event.ContainerEvent e) {
+                SwingUtilities.invokeLater(() -> {
+                    itemScanner1.getField().requestFocusInWindow();
+                });
+            }
+        });
+  }
+
+
+private void Initializers() {
+    try {
+        // Get owner ID from LicenseManager
+        OwnersID = Utility.LicenseManager.getOwnerId();
+        if (OwnersID == -1) {
+            // Fallback – maybe show error or restart onboarding
+            Notifications.getInstance().show(Notifications.Type.ERROR, 
+                "Owner ID not found. Please restart and activate your license.");
+            // Optionally, exit or show a setup dialog
         }
-    });
+
+        productService = new ProductService();
+        cartService = new CartService(OwnersID);
+    } catch (SQLException ex) {
+            System.getLogger(MainApplication.class.getName()).log(System.Logger.Level.ERROR, (String) null, ex);
+    }
 }
 
-    private void Initializers() {
+    // -------------------------------------------------------------------------
+    // Setup the calculator buttons
+    // -------------------------------------------------------------------------
+    private void setupCalculatorListeners() {
+        JTextField tenderedField = cart11.TenderedAmountfield();
+        JLabel changeLabel = cart11.Change();
 
-        try {
-            productService = new ProductService();
-            cartService = new CartService(OwnersID);
-        } catch (SQLException ex) {
-            System.getLogger(MainApplication.class.getName()).log(System.Logger.Level.ERROR, (String) null, ex);
+        // Digit buttons (0-9)
+        calculatorButtons.addDigitButtonListener(e -> {
+            JButton src = (JButton) e.getSource();
+            String digit = src.getText();
+            String current = tenderedField.getText();
+            // If current is "0.00" or empty, replace; else append
+            if (current.isEmpty() || current.equals("0.00")) {
+                tenderedField.setText(digit);
+            } else {
+                tenderedField.setText(current + digit);
+            }
+            updateChange(tenderedField, changeLabel);
+        });
+
+        // Backspace
+        calculatorButtons.addBackspaceListener(e -> {
+            String current = tenderedField.getText();
+            if (current.length() > 0) {
+                tenderedField.setText(current.substring(0, current.length() - 1));
+                if (tenderedField.getText().isEmpty()) {
+                    tenderedField.setText("0.00");
+                }
+                updateChange(tenderedField, changeLabel);
+            }
+        });
+
+        // OK button -> process cash checkout
+        calculatorButtons.addOkListener(e -> {
+            processCashCheckout(tenderedField, changeLabel);
+        });
+    }
+
+    // -------------------------------------------------------------------------
+    // Show the cash calculator
+    // -------------------------------------------------------------------------
+    private void showCashCalculator() {
+        if (cartService.isEmpty()) {
+            Notifications.getInstance().show(Notifications.Type.WARNING, "Cart is empty!");
+            return;
         }
 
+        JTextField tenderedField = cart11.TenderedAmountfield();
+        JLabel changeLabel = cart11.Change();
+
+        // Enable and clear the field
+        tenderedField.setEditable(true);
+        tenderedField.setText("0.00");
+        changeLabel.setText("Change: R0.00");
+
+        // Show the calculator
+        calculatorButtons.setVisible(true);
+        calculatorButtons.requestFocusInWindow();
+    }
+
+    // -------------------------------------------------------------------------
+    // Process cash checkout (called when OK is pressed)
+    // -------------------------------------------------------------------------
+    private void processCashCheckout(JTextField tenderedField, JLabel changeLabel) {
+        try {
+            BigDecimal total = cartService.getTotal();
+            String text = tenderedField.getText().trim();
+            if (text.isEmpty()) text = "0";
+            double tendered = Double.parseDouble(text);
+
+            if (tendered < total.doubleValue()) {
+                Notifications.getInstance().show(Notifications.Type.WARNING,
+                        "Tendered amount is less than total!");
+                return;
+            }
+
+            double change = tendered - total.doubleValue();
+            int confirm = JOptionPane.showConfirmDialog(this,
+                    String.format("Pay R%.2f with Cash? Change: R%.2f", total, change),
+                    "Confirm Cash Payment",
+                    JOptionPane.YES_NO_OPTION);
+            if (confirm != JOptionPane.YES_OPTION) {
+                return;
+            }
+
+            // Perform checkout
+            boolean success = cartService.checkout("Cash", OwnersID);
+            if (success) {
+                // Show change
+                JOptionPane.showMessageDialog(this,
+                        String.format("Payment successful!\nChange due: R%.2f", change),
+                        "Cash Payment",
+                        JOptionPane.INFORMATION_MESSAGE);
+
+                // Reset UI
+                updateCartDisplay();
+                itemScanner1.getTextArea().setText("");
+                itemScanner1.getField().requestFocusInWindow();
+                resetCashUI(tenderedField, changeLabel);
+                 Notifications.getInstance().show(Notifications.Type.SUCCESS, "Sale completed!");
+            } else {
+                Notifications.getInstance().show(Notifications.Type.ERROR,
+                        "Checkout failed. Please try again.");
+            }
+        } catch (NumberFormatException ex) {
+            Notifications.getInstance().show(Notifications.Type.WARNING,
+                    "Invalid amount entered!");
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // Reset cash UI after checkout or cancellation
+    // -------------------------------------------------------------------------
+    private void resetCashUI(JTextField tenderedField, JLabel changeLabel) {
+        tenderedField.setEditable(false);
+        tenderedField.setText("0.00");
+        changeLabel.setText("Change: R0.00");
+        calculatorButtons.setVisible(false);
+    }
+
+    // -------------------------------------------------------------------------
+    // Update the change label based on tendered amount
+    // -------------------------------------------------------------------------
+    private void updateChange(JTextField tenderedField, JLabel changeLabel) {
+        try {
+            BigDecimal total = cartService.getTotal();
+            String text = tenderedField.getText().trim();
+            if (text.isEmpty()) text = "0";
+            double tendered = Double.parseDouble(text);
+            double change = tendered - total.doubleValue();
+            changeLabel.setText(String.format("Change: R%.2f", change));
+        } catch (NumberFormatException ex) {
+            changeLabel.setText("Change: R0.00");
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // Common checkout execution (used by Card and Cash)
+    // -------------------------------------------------------------------------
+    private void doCheckout(String method) {
+        boolean success = cartService.checkout(method, OwnersID);
+        if (success) {
+            Notifications.getInstance().show(Notifications.Type.SUCCESS, "Sale completed!");
+            updateCartDisplay();
+            itemScanner1.getTextArea().setText("");
+            itemScanner1.getField().requestFocusInWindow();
+        } else {
+            Notifications.getInstance().show(Notifications.Type.ERROR, "Checkout failed. Please try again.");
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // Card payment flow
+    // -------------------------------------------------------------------------
+    private void openCardPaymentModal() {
+        if (cartService.isEmpty()) {
+            Notifications.getInstance().show(Notifications.Type.WARNING, "Cart is empty!");
+            return;
+        }
+
+        PaymentProcessing paymentDialog = new PaymentProcessing(
+                (JFrame) SwingUtilities.getWindowAncestor(this), true);
+
+        paymentDialog.AddOkbuttonActionListner(e -> {
+            doCheckout("Card");
+            paymentDialog.dispose();
+        });
+
+        paymentDialog.setVisible(true);
     }
 
 
@@ -85,34 +290,24 @@ public class MainApplication extends javax.swing.JPanel {
         }
     }
 
-
- 
-
-
     private void processBarcode() throws SQLException {
         String itemBarcode = itemScanner1.BardoceField();
-        // ensure this returns the text
         if (itemBarcode.isEmpty()) {
-            return; // nothing to do
+            return;
         }
 
         ModelProduct product = productService.getProductbyBacrode(itemBarcode);
-       
         if (product == null) {
             Notifications.getInstance().show(Notifications.Type.WARNING,
                     Notifications.Location.TOP_CENTER,
                     "No item found with the requested barcode");
-            // Clear field and keep focus
             itemScanner1.getField().setText("");
             itemScanner1.getField().requestFocusInWindow();
             return;
         }
 
-        // Product found – display and add
         displayProductInfo(product);
         addToCartWithQuantity(product);
-
-        // Clear field for next scan
         itemScanner1.getField().setText("");
         itemScanner1.getField().requestFocusInWindow();
     }
@@ -124,17 +319,15 @@ public class MainApplication extends javax.swing.JPanel {
                 processBarcode();
             } catch (SQLException ex) {
                 ex.printStackTrace();
-                // Show a user-friendly error
-                Notifications.getInstance().show(Notifications.Type.ERROR, "Database error: " + ex.getMessage());
+                Notifications.getInstance().show(Notifications.Type.ERROR,
+                        "Database error: " + ex.getMessage());
             }
         });
-        // Request focus so the user can start scanning immediately
         barcodeField.requestFocusInWindow();
     }
 
     private void displayProductInfo(ModelProduct product) {
-        String receipt = buildProductReceipt(product);
-        itemScanner1.getTextArea().setText(receipt);
+        itemScanner1.getTextArea().setText(buildProductReceipt(product));
     }
 
     private String buildProductReceipt(ModelProduct product) {
@@ -169,20 +362,7 @@ public class MainApplication extends javax.swing.JPanel {
         boolean added = cartService.addToCart(product.getId(), 1);
         if (added) {
             updateCartDisplay();
-            // Append a confirmation block to the existing receipt
-            String confirm = String.format(
-                    "\n\n✅  Added 1 x %s (R%.2f) to cart\n"
-                    + "   Cart now has %d item%s.",
-                    product.getProductName(),
-                    product.getUnitPrice(),
-                    cartService.getTotalItems(),
-                    cartService.getTotalItems() > 1 ? "s" : ""
-            );
-            itemScanner1.getTextArea().append(confirm);
-
-            // Optionally, show a toast notification
             Notifications.getInstance().show(Notifications.Type.SUCCESS, "Item added!");
-
         } else {
             itemScanner1.getTextArea().append(
                     "\n\n❌  Failed to add! Insufficient stock.\n"
@@ -193,35 +373,31 @@ public class MainApplication extends javax.swing.JPanel {
     }
 
     private void updateCartDisplay() {
-    // Clear container
-    itemsContainer.removeAll();
+        itemsContainer.removeAll();
 
-    List<ModelCartItem> items = cartService.getCartItems();
-    if (items.isEmpty()) {
-        JLabel emptyLabel = new JLabel("No items in cart");
-        emptyLabel.setFont(new Font("SansSerif", Font.ITALIC, 14));
-        emptyLabel.setForeground(Color.GRAY);
-        emptyLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
-        itemsContainer.add(emptyLabel);
-    } else {
-        for (ModelCartItem item : items) {
-            ItemQuantity itemPanel = new ItemQuantity(cartService, item, this::updateCartDisplay);
-            // Give it a reasonable size
-            itemPanel.setPreferredSize(new Dimension(400, 60));
-            itemPanel.setMaximumSize(new Dimension(Integer.MAX_VALUE, 60));
-            itemsContainer.add(itemPanel);
-            itemsContainer.add(Box.createVerticalStrut(5));
+        List<ModelCartItem> items = cartService.getCartItems();
+        if (items.isEmpty()) {
+            JLabel emptyLabel = new JLabel("No items in cart");
+            emptyLabel.setFont(new Font("SansSerif", Font.ITALIC, 14));
+            emptyLabel.setForeground(Color.GRAY);
+            emptyLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
+            itemsContainer.add(emptyLabel);
+        } else {
+            for (ModelCartItem item : items) {
+                ItemQuantity itemPanel = new ItemQuantity(cartService, item, this::updateCartDisplay);
+                itemPanel.setPreferredSize(new Dimension(400, 60));
+                itemPanel.setMaximumSize(new Dimension(Integer.MAX_VALUE, 60));
+                itemsContainer.add(itemPanel);
+                itemsContainer.add(Box.createVerticalStrut(5));
+            }
         }
+
+        itemsContainer.revalidate();
+        itemsContainer.repaint();
+
+        cart11.getlabelItem().setText("Items: " + cartService.getTotalItems());
+        cart11.getlabelTotal().setText("Total: R" + cartService.getTotal());
     }
-
-    // Refresh the container
-    itemsContainer.revalidate();
-    itemsContainer.repaint();
-
-    // Update totals labels
-    cart11.getlabelItem().setText("Items: " + cartService.getTotalItems());
-    cart11.getlabelTotal().setText("Total: R" + cartService.getTotal());
-}
     private void clearCart() {
         itemScanner1.addClearActionListner((ActionEvent ae) -> {
             cartService.clearCart();
@@ -245,7 +421,7 @@ public class MainApplication extends javax.swing.JPanel {
         cart11 = new Carts.Cart1();
         header1 = new UIDesigns.Header();
         jPanel2 = new javax.swing.JPanel();
-        calculatorButtons1 = new Methods.CalculatorButtons();
+        calculatorButtons = new Methods.CalculatorButtons();
         itemsContainer = new javax.swing.JPanel();
         scroll = new javax.swing.JScrollPane();
 
@@ -253,7 +429,7 @@ public class MainApplication extends javax.swing.JPanel {
 
         jPanel2.setBackground(new java.awt.Color(255, 255, 255));
         jPanel2.setLayout(new java.awt.BorderLayout());
-        jPanel2.add(calculatorButtons1, java.awt.BorderLayout.CENTER);
+        jPanel2.add(calculatorButtons, java.awt.BorderLayout.CENTER);
 
         itemsContainer.setBackground(new java.awt.Color(255, 255, 255));
         itemsContainer.setLayout(new java.awt.BorderLayout());
@@ -310,7 +486,7 @@ public class MainApplication extends javax.swing.JPanel {
 
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
-    private Methods.CalculatorButtons calculatorButtons1;
+    private Methods.CalculatorButtons calculatorButtons;
     private Carts.Cart1 cart11;
     private UIDesigns.Header header1;
     private UIDesigns.ItemScanner itemScanner1;

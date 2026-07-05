@@ -42,7 +42,7 @@
                       <Component id="jButton1" pref="116" max="32767" attributes="0"/>
                       <Component id="jButton2" pref="116" max="32767" attributes="0"/>
                       <Component id="jButton3" alignment="1" pref="116" max="32767" attributes="0"/>
-                      <Component id="jButton11" alignment="1" pref="116" max="32767" attributes="0"/>
+                      <Component id="cmdBackSpace" alignment="1" pref="116" max="32767" attributes="0"/>
                   </Group>
                   <EmptySpace min="-2" max="-2" attributes="0"/>
                   <Group type="103" groupAlignment="0" attributes="0">
@@ -56,7 +56,7 @@
                       <Component id="jButton6" alignment="0" max="32767" attributes="0"/>
                       <Component id="jButton7" alignment="0" max="32767" attributes="0"/>
                       <Component id="jButton8" alignment="0" max="32767" attributes="0"/>
-                      <Component id="jButton12" alignment="0" pref="116" max="32767" attributes="0"/>
+                      <Component id="cmdOk" alignment="0" pref="116" max="32767" attributes="0"/>
                   </Group>
                   <EmptySpace min="-2" max="-2" attributes="0"/>
               </Group>
@@ -74,7 +74,7 @@
                           <EmptySpace min="-2" max="-2" attributes="0"/>
                           <Component id="jButton3" pref="51" max="32767" attributes="0"/>
                           <EmptySpace min="-2" max="-2" attributes="0"/>
-                          <Component id="jButton11" pref="51" max="32767" attributes="0"/>
+                          <Component id="cmdBackSpace" pref="51" max="32767" attributes="0"/>
                       </Group>
                       <Group type="102" alignment="0" attributes="0">
                           <Group type="103" groupAlignment="0" attributes="0">
@@ -96,7 +96,7 @@
                           <EmptySpace min="-2" max="-2" attributes="0"/>
                           <Group type="103" groupAlignment="0" attributes="0">
                               <Component id="jButton4" pref="51" max="32767" attributes="0"/>
-                              <Component id="jButton12" max="32767" attributes="0"/>
+                              <Component id="cmdOk" max="32767" attributes="0"/>
                           </Group>
                       </Group>
                   </Group>
@@ -156,12 +156,15 @@
             <Property name="text" type="java.lang.String" value="7"/>
           </Properties>
         </Component>
-        <Component class="javax.swing.JButton" name="jButton11">
+        <Component class="javax.swing.JButton" name="cmdBackSpace">
           <Properties>
             <Property name="text" type="java.lang.String" value="Backspace"/>
           </Properties>
         </Component>
-        <Component class="javax.swing.JButton" name="jButton12">
+        <Component class="javax.swing.JButton" name="cmdOk">
+          <Properties>
+            <Property name="text" type="java.lang.String" value="OK"/>
+          </Properties>
         </Component>
       </SubComponents>
     </Container>
