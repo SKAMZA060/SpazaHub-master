@@ -62,18 +62,7 @@ public class Cart1 extends javax.swing.JPanel {
     public void addCashButtonActionListener(ActionListener listener) {
         cmdCash.addActionListener(listener);
     }
-    public void addVoucherButtonActionListener(ActionListener listener) {
-        cmdVouchers.addActionListener(listener);
-    }
-    
-    public void AddElectricityButtonActionListner(ActionListener listener){
-        cmdElectricity.addActionListener(listener);
-    }
-    
-    
-    public void AddCashbackButtonActionListner(ActionListener listener){
-        cmdCashBAck.addActionListener(listener);
-    }
+   
     
 
     
@@ -95,10 +84,6 @@ public class Cart1 extends javax.swing.JPanel {
         jLabel6 = new javax.swing.JLabel();
         cmdCard = new Swing.ButtonMenu();
         cmdCash = new Swing.ButtonMenu();
-        cmdVouchers = new Swing.ButtonMenu();
-        cmdCashBAck = new Swing.ButtonMenu();
-        cmdElectricity = new Swing.ButtonMenu();
-        jLabel2 = new javax.swing.JLabel();
         cmdTendered = new Swing.MyTextField();
         lbChange = new javax.swing.JLabel();
 
@@ -133,28 +118,6 @@ public class Cart1 extends javax.swing.JPanel {
         cmdCash.setEffectColor(new java.awt.Color(204, 51, 0));
         cmdCash.setFont(new java.awt.Font("Nimbus Sans", 1, 15)); // NOI18N
 
-        cmdVouchers.setBackground(new java.awt.Color(51, 51, 0));
-        cmdVouchers.setForeground(new java.awt.Color(255, 255, 255));
-        cmdVouchers.setText("Vouchers");
-        cmdVouchers.setEffectColor(new java.awt.Color(204, 51, 0));
-        cmdVouchers.setFont(new java.awt.Font("Nimbus Sans", 1, 15)); // NOI18N
-
-        cmdCashBAck.setBackground(new java.awt.Color(102, 51, 0));
-        cmdCashBAck.setForeground(new java.awt.Color(255, 255, 255));
-        cmdCashBAck.setText("Request CashBack");
-        cmdCashBAck.setEffectColor(new java.awt.Color(204, 51, 0));
-        cmdCashBAck.setFont(new java.awt.Font("Nimbus Sans", 1, 15)); // NOI18N
-
-        cmdElectricity.setBackground(new java.awt.Color(102, 0, 0));
-        cmdElectricity.setForeground(new java.awt.Color(255, 255, 255));
-        cmdElectricity.setText("Electricity");
-        cmdElectricity.setEffectColor(new java.awt.Color(204, 51, 0));
-        cmdElectricity.setFont(new java.awt.Font("Nimbus Sans", 1, 15)); // NOI18N
-
-        jLabel2.setFont(new java.awt.Font("Nimbus Sans", 0, 12)); // NOI18N
-        jLabel2.setText(" Extra Services");
-        jLabel2.setToolTipText("");
-
         lbChange.setFont(new java.awt.Font("Liberation Sans", 1, 15)); // NOI18N
         lbChange.setText("Change:R0.00");
 
@@ -170,18 +133,10 @@ public class Cart1 extends javax.swing.JPanel {
             .addGroup(jPanel1Layout.createSequentialGroup()
                 .addGroup(jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                     .addGroup(jPanel1Layout.createSequentialGroup()
-                        .addGroup(jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING, false)
-                            .addGroup(jPanel1Layout.createSequentialGroup()
-                                .addContainerGap(javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                                .addComponent(cmdCash, javax.swing.GroupLayout.PREFERRED_SIZE, 126, javax.swing.GroupLayout.PREFERRED_SIZE)
-                                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                                .addComponent(cmdCard, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
-                            .addGroup(jPanel1Layout.createSequentialGroup()
-                                .addComponent(cmdElectricity, javax.swing.GroupLayout.PREFERRED_SIZE, 122, javax.swing.GroupLayout.PREFERRED_SIZE)
-                                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                                .addComponent(cmdVouchers, javax.swing.GroupLayout.PREFERRED_SIZE, 124, javax.swing.GroupLayout.PREFERRED_SIZE))
-                            .addComponent(cmdCashBAck, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                            .addComponent(jLabel2, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
+                        .addContainerGap()
+                        .addComponent(cmdCash, javax.swing.GroupLayout.PREFERRED_SIZE, 126, javax.swing.GroupLayout.PREFERRED_SIZE)
+                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                        .addComponent(cmdCard, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
                         .addGap(0, 0, Short.MAX_VALUE))
                     .addGroup(jPanel1Layout.createSequentialGroup()
                         .addContainerGap()
@@ -210,15 +165,7 @@ public class Cart1 extends javax.swing.JPanel {
                 .addComponent(cmdTendered, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addComponent(lbChange)
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, 55, Short.MAX_VALUE)
-                .addComponent(jLabel2)
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(cmdCashBAck, javax.swing.GroupLayout.PREFERRED_SIZE, 80, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addGroup(jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING, false)
-                    .addComponent(cmdElectricity, javax.swing.GroupLayout.DEFAULT_SIZE, 87, Short.MAX_VALUE)
-                    .addComponent(cmdVouchers, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
-                .addGap(18, 18, 18))
+                .addContainerGap(255, Short.MAX_VALUE))
         );
 
         javax.swing.GroupLayout jPanel2Layout = new javax.swing.GroupLayout(jPanel2);
@@ -266,12 +213,8 @@ public class Cart1 extends javax.swing.JPanel {
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private Swing.ButtonMenu cmdCard;
     private Swing.ButtonMenu cmdCash;
-    private Swing.ButtonMenu cmdCashBAck;
-    private Swing.ButtonMenu cmdElectricity;
     private Swing.MyTextField cmdTendered;
-    private Swing.ButtonMenu cmdVouchers;
     private javax.swing.JLabel jLabel1;
-    private javax.swing.JLabel jLabel2;
     private javax.swing.JLabel jLabel6;
     private javax.swing.JPanel jPanel1;
     private javax.swing.JPanel jPanel2;

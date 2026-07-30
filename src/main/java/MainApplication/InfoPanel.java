@@ -26,12 +26,22 @@ public class InfoPanel extends javax.swing.JPanel {
  
     private String currentKeyToSave;
 private int currentOwnerIdToSave = -1;
+private String currentExpiry;
+private boolean currentActive;
+
 
 public void setLicenseKeyAndOwnerId(String key, int ownerId) {
     this.currentKeyToSave = key;
     this.currentOwnerIdToSave = ownerId;
 }
  
+
+public void setLicenseFullData(String key, int ownerId, String expiry, boolean active) {
+    this.currentKeyToSave = key;
+    this.currentOwnerIdToSave = ownerId;
+    this.currentExpiry = expiry;
+    this.currentActive = active;
+}
     public InfoPanel() {
         initComponents();
         setSize(new Dimension(806, 513));
@@ -83,15 +93,17 @@ public void setShopDetails(String owner, String shop, String city, String provin
             
             frame.getContentPane().removeAll();
             frame.getContentPane().add(app);
+            
+            frame.setExtendedState(JFrame.MAXIMIZED_BOTH);
             frame.revalidate();
             frame.repaint();
-            frame.pack();
-        
-            frame.setUndecorated(true);
-            frame.setExtendedState(JFrame.MAXIMIZED_BOTH);
+            
+            
         }
     }
-        
+
+
+
 
     /**
      * This method is called from within the constructor to initialize the form.
@@ -288,7 +300,7 @@ public void setShopDetails(String owner, String shop, String city, String provin
     }// </editor-fold>//GEN-END:initComponents
 
     private void cmdYesActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdYesActionPerformed
-   try {
+    try {
         String owner = cmdOwner.getText().replace("Owner: ", "");
         String shop = cmdShop.getText();
         if (currentKeyToSave != null && currentOwnerIdToSave != -1) {
@@ -297,8 +309,10 @@ public void setShopDetails(String owner, String shop, String city, String provin
         }
         Dasboard();
     } catch (Exception e) {
-        Notifications.getInstance().show(Notifications.Type.ERROR, "Could not save session.");
+        e.printStackTrace(System.err); // print to stderr
+        Notifications.getInstance().show(Notifications.Type.ERROR, "Could not save session: " + e.getMessage());
     }
+
     }//GEN-LAST:event_cmdYesActionPerformed
 
 

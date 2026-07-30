@@ -38,8 +38,6 @@ public class Onboarding extends javax.swing.JPanel {
             e.printStackTrace();
         }
         
-        //Developers License Key
-        cmdKeyField.setText("6D43-98F7--854-B-4A-50");
         
         information  = new InfoPanel();
   
@@ -58,17 +56,14 @@ public class Onboarding extends javax.swing.JPanel {
              frame.getContentPane().removeAll();
              frame.setSize(new Dimension(806, 518));
              frame.getContentPane().add(information);
-             
-             frame.setUndecorated(true);
+                         
              frame.revalidate();
-             frame.repaint();
-        
-        // Ensure the frame still fits the new content
-        frame.pack();
-        frame.setLocationRelativeTo(null);
+             frame.repaint();       
+        // Ensure the frame still fits the new content     
+            frame.setLocationRelativeTo(null);
+            frame.pack();
         } 
     }
-  // In Onboarding.java
 
 private void VefifyKey() throws Exception {
     String hashKey = CollectLicense(cmdKeyField);
@@ -80,43 +75,37 @@ private void VefifyKey() throws Exception {
 
     Map<String, String> info = license.verifyAndGetDetails(hashKey);
     if (info != null) {
-        // Extract owner ID
         String ownerIdStr = info.get("owner_id");
         int ownerId = -1;
         try {
             ownerId = Integer.parseInt(ownerIdStr);
-        } catch (NumberFormatException e) {
-            // handle error
-        }
+        } catch (NumberFormatException e) { /* handle */ }
 
+        // Get expiry and active status
+        String expiry = info.get("expiry_date");
+        boolean active = "Active".equalsIgnoreCase(info.get("status"));
+
+        // Populate UI
         information.setShopDetails(
-            info.get("owner"), 
-            info.get("shop"), 
-            info.get("city"), 
-            info.get("province"), 
-            info.get("plan"), 
-            info.get("status"), 
-            info.get("sales"),
-            info.get("expiry_date")
+            info.get("owner"), info.get("shop"), info.get("city"),
+            info.get("province"), info.get("plan"), info.get("status"),
+            info.get("sales"), expiry
         );
-        // Pass the owner ID and the license key to InfoPanel
-        information.setLicenseKeyAndOwnerId(hashKey, ownerId);
-        
-        Notifications.getInstance().show(Notifications.Type.SUCCESS, Notifications.Location.TOP_CENTER, "Key Verified!");
+
+        // Pass full license data (key, ownerId, expiry, active)
+        information.setLicenseFullData(hashKey, ownerId, expiry, active);
+
+        Notifications.getInstance().show(Notifications.Type.SUCCESS,
+                                         Notifications.Location.TOP_CENTER, "Key Verified!");
         PerfomSwitch();
     } else {
         Notifications.getInstance().show(Notifications.Type.ERROR, "Invalid Key Provided.");
         cmdKeyField.setText("");
     }
-}    
-    
-  public JTextField getOwnersIdfield(){
-      return cmdOwnersID;
-  }
+}
    
-  public String getOwnersID(){
-      return cmdOwnersID.getText().trim();
-  }
+    
+
   
   
     /**
@@ -145,8 +134,6 @@ private void VefifyKey() throws Exception {
         jLabel6 = new javax.swing.JLabel();
         buttonMenu1 = new Swing.ButtonMenu();
         jLabel7 = new javax.swing.JLabel();
-        cmdOwnersID = new Swing.MyTextField();
-        jLabel8 = new javax.swing.JLabel();
 
         jPanel1.setBackground(new java.awt.Color(255, 255, 255));
 
@@ -243,14 +230,6 @@ private void VefifyKey() throws Exception {
         jLabel7.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
         jLabel7.setText("for help.");
 
-        cmdOwnersID.setBackground(new java.awt.Color(17, 29, 20));
-        cmdOwnersID.setHint("Enter Your Owners ID here!");
-
-        jLabel8.setFont(new java.awt.Font("Nimbus Sans", 0, 12)); // NOI18N
-        jLabel8.setForeground(new java.awt.Color(17, 29, 20));
-        jLabel8.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
-        jLabel8.setText("Owners ID");
-
         javax.swing.GroupLayout jPanel3Layout = new javax.swing.GroupLayout(jPanel3);
         jPanel3.setLayout(jPanel3Layout);
         jPanel3Layout.setHorizontalGroup(
@@ -268,9 +247,7 @@ private void VefifyKey() throws Exception {
                     .addComponent(cmdKeyField, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                     .addComponent(jLabel5, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                     .addComponent(jTextPane2, javax.swing.GroupLayout.PREFERRED_SIZE, 0, Short.MAX_VALUE)
-                    .addComponent(jLabel4, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                    .addComponent(cmdOwnersID, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                    .addComponent(jLabel8, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
+                    .addComponent(jLabel4, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
                 .addContainerGap(81, Short.MAX_VALUE))
         );
         jPanel3Layout.setVerticalGroup(
@@ -284,11 +261,7 @@ private void VefifyKey() throws Exception {
                 .addComponent(jLabel5)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addComponent(cmdKeyField, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addGap(7, 7, 7)
-                .addComponent(jLabel8)
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(cmdOwnersID, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, 36, Short.MAX_VALUE)
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, 102, Short.MAX_VALUE)
                 .addComponent(cmdVerify, javax.swing.GroupLayout.PREFERRED_SIZE, 38, javax.swing.GroupLayout.PREFERRED_SIZE)
                 .addGap(18, 18, 18)
                 .addGroup(jPanel3Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
@@ -339,7 +312,6 @@ private void VefifyKey() throws Exception {
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private Swing.ButtonMenu buttonMenu1;
     private Swing.MyTextField cmdKeyField;
-    private Swing.MyTextField cmdOwnersID;
     private Swing.Button cmdVerify;
     private Swing.ImageAvatar imageAvatar1;
     private javax.swing.JLabel jLabel1;
@@ -349,7 +321,6 @@ private void VefifyKey() throws Exception {
     private javax.swing.JLabel jLabel5;
     private javax.swing.JLabel jLabel6;
     private javax.swing.JLabel jLabel7;
-    private javax.swing.JLabel jLabel8;
     private javax.swing.JPanel jPanel1;
     private javax.swing.JPanel jPanel2;
     private javax.swing.JPanel jPanel3;
