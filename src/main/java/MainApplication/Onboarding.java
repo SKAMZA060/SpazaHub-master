@@ -4,18 +4,20 @@
  */
 package MainApplication;
 
-import Service.DatabaseService;
+import Utility.ApiClient;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.google.gson.stream.JsonReader;
 import java.awt.Dimension;
-import java.awt.EventQueue;
 import java.awt.Window;
-import java.sql.SQLException;
+import java.io.IOException;
+import java.io.StringReader;
 import java.util.Map;
 import javax.swing.JFrame;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
+import okhttp3.Response;
 import raven.toast.Notifications;
-
-
 
 /**
  *
@@ -28,44 +30,34 @@ public class Onboarding extends javax.swing.JPanel {
      */
     
     private final InfoPanel information;
-    private  DatabaseService license ;
+    private ApiClient apiClient;
+
     public Onboarding() {
         initComponents();
         setPreferredSize(new java.awt.Dimension(868, 479));
-        try{
-            this.license = new DatabaseService();
-        }catch(SQLException e){
-            e.printStackTrace();
-        }
         
-        
-        information  = new InfoPanel();
-  
+        apiClient = ApiClient.getInstance();
+        information = new InfoPanel();
     }
 
-
-    private String CollectLicense(JTextField field){
-       return field.getText().trim().toUpperCase();
+    private String CollectLicense(JTextField field) {
+        return field.getText().trim().toUpperCase();
     }
-   
-    private void PerfomSwitch(){
+
+    private void PerfomSwitch() {
         Window cmdWindow = SwingUtilities.getWindowAncestor(this);
-            
-        if(cmdWindow instanceof JFrame frame){
-             frame = (JFrame) cmdWindow;
-             frame.getContentPane().removeAll();
-             frame.setSize(new Dimension(806, 518));
-             frame.getContentPane().add(information);
-                         
-             frame.revalidate();
-             frame.repaint();       
-        // Ensure the frame still fits the new content     
+        if (cmdWindow instanceof JFrame frame) {
+            frame.getContentPane().removeAll();
+            frame.setSize(new Dimension(806, 518));
+            frame.getContentPane().add(information);
+            frame.revalidate();
+            frame.repaint();
             frame.setLocationRelativeTo(null);
             frame.pack();
-        } 
+        }
     }
 
-private void VefifyKey() throws Exception {
+    private void VefifyKey() throws Exception {
     String hashKey = CollectLicense(cmdKeyField);
     if (hashKey.isEmpty()) {
         Notifications.getInstance().show(Notifications.Type.WARNING, 
@@ -73,7 +65,7 @@ private void VefifyKey() throws Exception {
         return;
     }
 
-    Map<String, String> info = license.verifyAndGetDetails(hashKey);
+    Map<String, String> info = verifyLicenseWithApi(hashKey);
     if (info != null) {
         String ownerIdStr = info.get("owner_id");
         int ownerId = -1;
@@ -81,9 +73,15 @@ private void VefifyKey() throws Exception {
             ownerId = Integer.parseInt(ownerIdStr);
         } catch (NumberFormatException e) { /* handle */ }
 
-        // Get expiry and active status
         String expiry = info.get("expiry_date");
         boolean active = "Active".equalsIgnoreCase(info.get("status"));
+        String email = info.get("email");
+
+        // ✅ Get API token using the license key
+        String apiToken = getApiTokenFromLicense(hashKey);
+        if (apiToken != null) {
+            ApiClient.getInstance().setToken(apiToken);
+        }
 
         // Populate UI
         information.setShopDetails(
@@ -92,8 +90,8 @@ private void VefifyKey() throws Exception {
             info.get("sales"), expiry
         );
 
-        // Pass full license data (key, ownerId, expiry, active)
-        information.setLicenseFullData(hashKey, ownerId, expiry, active);
+        // Pass full license data (key, ownerId, expiry, active, email, token)
+        information.setLicenseFullData(hashKey, ownerId, expiry, active, email, apiToken);
 
         Notifications.getInstance().show(Notifications.Type.SUCCESS,
                                          Notifications.Location.TOP_CENTER, "Key Verified!");
@@ -101,6 +99,79 @@ private void VefifyKey() throws Exception {
     } else {
         Notifications.getInstance().show(Notifications.Type.ERROR, "Invalid Key Provided.");
         cmdKeyField.setText("");
+    }
+}
+
+// New method to get API token from license key
+private String getApiTokenFromLicense(String licenseKey) {
+    try {
+        JsonObject json = new JsonObject();
+        json.addProperty("licenseKey", licenseKey);
+        String response = apiClient.postRaw("/auth/token", json.toString());
+        JsonObject result = JsonParser.parseString(response).getAsJsonObject();
+        if (result.has("token")) {
+            return result.get("token").getAsString();
+        }
+        return null;
+    } catch (Exception e) {
+        e.printStackTrace();
+        return null;
+    }
+}
+
+    /**
+     * Calls the backend API to verify the license key.
+     * Returns a Map with license details, or null if invalid.
+     */
+   private Map<String, String> verifyLicenseWithApi(String licenseKey) throws IOException {
+    try {
+        // Build request
+        JsonObject json = new JsonObject();
+        json.addProperty("licenseKey", licenseKey);
+
+        // Use ApiClient to make the POST request
+        String response = apiClient.postRaw("/license/verify", json.toString());
+        
+        // Debug: print the raw response
+        System.out.println("Raw response: " + response);
+        
+        // Check if response is empty
+        if (response == null || response.trim().isEmpty()) {
+            System.err.println("Empty response from server");
+            return null;
+        }
+        
+        // Parse JSON with lenient mode
+        JsonReader reader = new JsonReader(new StringReader(response));
+        reader.setLenient(true);
+        JsonObject result = JsonParser.parseReader(reader).getAsJsonObject();
+        
+        if (result.has("valid") && result.get("valid").getAsBoolean()) {
+            // Success - extract data
+            JsonObject data = result.getAsJsonObject("data");
+            Map<String, String> info = new java.util.HashMap<>();
+            info.put("owner_id", data.get("ownerId").getAsString());
+            info.put("owner", data.get("ownerName").getAsString());
+            info.put("shop", data.get("shopName").getAsString());
+            info.put("city", data.get("city").getAsString());
+            info.put("province", data.get("province").getAsString());
+            info.put("plan", data.get("plan").getAsString());
+            info.put("status", data.get("status").getAsString());
+            info.put("sales", data.get("salesVolume").getAsString());
+            info.put("expiry_date", data.get("expiryDate").getAsString());
+            info.put("email", data.get("email").getAsString());
+            return info;
+        } else {
+            // Check for error message
+            if (result.has("error")) {
+                System.err.println("Server error: " + result.get("error").getAsString());
+            }
+            return null;
+        }
+    } catch (Exception e) {
+        e.printStackTrace();
+        System.err.println("Error parsing response: " + e.getMessage());
+        return null;
     }
 }
    
@@ -299,8 +370,7 @@ private void VefifyKey() throws Exception {
     }// </editor-fold>//GEN-END:initComponents
 
     private void cmdVerifyActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdVerifyActionPerformed
-
-        try {
+ try {
             VefifyKey();
         } catch (Exception ex) {
             System.getLogger(Onboarding.class.getName()).log(System.Logger.Level.ERROR, (String) null, ex);

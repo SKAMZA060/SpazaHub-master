@@ -3,106 +3,73 @@
  * Click nbfs://nbhost/SystemFileSystem/Templates/GUIForms/JPanel.java to edit this template
  */
 package MainApplication;
-
-import EventInterfaces.PanelSwitcher;
 import Utility.LicenseManager;
 import java.awt.Dimension;
 import java.awt.Window;
-import java.io.IOException;
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
 import raven.toast.Notifications;
 
-/**
- *
- * @author kamogelo-sekati
- */
 public class InfoPanel extends javax.swing.JPanel {
 
-    /**
-     * Creates new form InfoPanel
-     */
-    
- 
     private String currentKeyToSave;
-private int currentOwnerIdToSave = -1;
-private String currentExpiry;
-private boolean currentActive;
+    private int currentOwnerIdToSave = -1;
+    private String currentExpiry;
+    private boolean currentActive;
+    private String currentEmail;
+    private String currentToken;
 
-
-public void setLicenseKeyAndOwnerId(String key, int ownerId) {
-    this.currentKeyToSave = key;
-    this.currentOwnerIdToSave = ownerId;
-}
- 
-
-public void setLicenseFullData(String key, int ownerId, String expiry, boolean active) {
-    this.currentKeyToSave = key;
-    this.currentOwnerIdToSave = ownerId;
-    this.currentExpiry = expiry;
-    this.currentActive = active;
-}
     public InfoPanel() {
         initComponents();
         setSize(new Dimension(806, 513));
-        
     }
-    
-  
-  
-    /**
- * Populates the UI labels with validated data from the database.
- * * @param owner The full name of the shop owner
-     * @param owner
- * @param shop The name of the shop
- * @param city The city where the shop is located
- * @param province The province
- * @param plan The license plan (e.g., Premium)
- * @param status The current license status
-     * @param sales
- * @param expiry The expiry date string
- */
-public void setShopDetails(String owner, String shop, String city, String province, 
-                           String plan, String status,String sales, String expiry) {
-    
-    // Update labels using the getters/setters or direct field access
-    cmdOwner.setText("Owner: " + owner);
-    cmdShop.setText(shop);
-    cmdCity.setText(city);
-    cmdProvince.setText(province);
-    cmdPlan.setText("Plan: " + plan);
-    cmdStatus.setText("Status: " + status);
-    cmdDate.setText("Expires: " + expiry);
-            if ("Active".equalsIgnoreCase(status)) {
-            cmdStatus.setForeground(new java.awt.Color(0, 150, 0)); // Green for active
+
+    public void setLicenseKeyAndOwnerId(String key, int ownerId) {
+        this.currentKeyToSave = key;
+        this.currentOwnerIdToSave = ownerId;
+    }
+
+    // ✅ SINGLE method with all 6 parameters
+    public void setLicenseFullData(String key, int ownerId, String expiry, 
+                                   boolean active, String email, String token) {
+        this.currentKeyToSave = key;
+        this.currentOwnerIdToSave = ownerId;
+        this.currentExpiry = expiry;
+        this.currentActive = active;
+        this.currentEmail = email;
+        this.currentToken = token;
+    }
+
+    public void setShopDetails(String owner, String shop, String city, String province, 
+                               String plan, String status, String sales, String expiry) {
+        cmdOwner.setText("Owner: " + owner);
+        cmdShop.setText(shop);
+        cmdCity.setText(city);
+        cmdProvince.setText(province);
+        cmdPlan.setText("Plan: " + plan);
+        cmdStatus.setText("Status: " + status);
+        cmdDate.setText("Expires: " + expiry);
+        if ("Active".equalsIgnoreCase(status)) {
+            cmdStatus.setForeground(new java.awt.Color(0, 150, 0));
         } else {
-            cmdStatus.setForeground(java.awt.Color.RED); // Red for expired/locked
+            cmdStatus.setForeground(java.awt.Color.RED);
         }
-            cmdSaleVolume.setText("Volume: " + sales);
-    // Refresh the panel so the new text appears immediately
-    this.revalidate();
-    this.repaint();
-}
-    
-    public void Dasboard(){
-        MainApplication app  = new MainApplication();
-        
+        cmdSaleVolume.setText("Volume: " + sales);
+        this.revalidate();
+        this.repaint();
+    }
+
+    public void Dasboard() {
+        MainApplication app = new MainApplication();
         Window cmdWindow = SwingUtilities.getWindowAncestor(this);
-        if(cmdWindow instanceof JFrame frame){
-            frame = (JFrame) cmdWindow;
-            
+        if (cmdWindow instanceof JFrame frame) {
             frame.getContentPane().removeAll();
             frame.getContentPane().add(app);
-            
             frame.setExtendedState(JFrame.MAXIMIZED_BOTH);
             frame.revalidate();
             frame.repaint();
-            
-            
         }
     }
-
-
 
 
     /**
@@ -300,19 +267,20 @@ public void setShopDetails(String owner, String shop, String city, String provin
     }// </editor-fold>//GEN-END:initComponents
 
     private void cmdYesActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdYesActionPerformed
-    try {
-        String owner = cmdOwner.getText().replace("Owner: ", "");
-        String shop = cmdShop.getText();
-        if (currentKeyToSave != null && currentOwnerIdToSave != -1) {
-            // Now save license key, owner name, shop name, AND owner ID
-            Utility.LicenseManager.saveLicenseData(currentKeyToSave, owner, shop, currentOwnerIdToSave);
+   try {
+            String owner = cmdOwner.getText().replace("Owner: ", "");
+            String shop = cmdShop.getText();
+            if (currentKeyToSave != null && currentOwnerIdToSave != -1) {
+                // ✅ Save all data including token
+                LicenseManager.saveLicenseData(currentKeyToSave, owner, shop, 
+                                               currentOwnerIdToSave, currentEmail, 
+                                               currentExpiry, currentActive, currentToken);
+            }
+            Dasboard();
+        } catch (Exception e) {
+            e.printStackTrace(System.err);
+            Notifications.getInstance().show(Notifications.Type.ERROR, "Could not save session: " + e.getMessage());
         }
-        Dasboard();
-    } catch (Exception e) {
-        e.printStackTrace(System.err); // print to stderr
-        Notifications.getInstance().show(Notifications.Type.ERROR, "Could not save session: " + e.getMessage());
-    }
-
     }//GEN-LAST:event_cmdYesActionPerformed
 
 

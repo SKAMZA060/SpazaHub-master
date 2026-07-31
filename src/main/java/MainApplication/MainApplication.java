@@ -2,24 +2,32 @@ package MainApplication;
 
 import Service.CartService;
 import Service.ProductService;
+import Utility.LicenseManager;
+import Utility.ApiClient;
 import UIDesigns.ItemQuantity;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.event.ActionEvent;
+import java.awt.event.KeyEvent;
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.util.List;
+import javax.swing.AbstractAction;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
+import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 import modal.PaymentProcessing;
 import model.ModelCartItem;
 import model.ModelProduct;
@@ -30,7 +38,7 @@ public class MainApplication extends JPanel {
     private ProductService productService;
     private CartService cartService;
     private int OwnersID = -1;
- 
+    private String apiToken;
 
     public MainApplication() {
         Initializers();
@@ -39,19 +47,28 @@ public class MainApplication extends JPanel {
         setupBarcodeScanner();
     }
 
-    
-    
     private void init() {
         Display();
         clearCart();
         Data();
-      
-    }
-    
   
+this.getInputMap(JPanel.WHEN_IN_FOCUSED_WINDOW).put(
+    KeyStroke.getKeyStroke(KeyEvent.VK_F5, 0), "refreshProducts"
+);
+this.getActionMap().put("refreshProducts", new AbstractAction() {
+    @Override
+    public void actionPerformed(ActionEvent e) {
+        try {
+            refreshProducts();
+        } catch (IOException ex) {
+            System.getLogger(MainApplication.class.getName()).log(System.Logger.Level.ERROR, (String) null, ex);
+        }
+    }
+});
     
-    
-  private void Data(){
+    }
+
+    private void Data() {
         // Setup cart items container
         itemsContainer = new JPanel();
         itemsContainer.setLayout(new BoxLayout(itemsContainer, BoxLayout.Y_AXIS));
@@ -73,7 +90,6 @@ public class MainApplication extends JPanel {
         // Cash button -> show calculator
         cart11.addCashButtonActionListener(e -> showCashCalculator());
 
-
         // Auto-request focus when panel is added
         this.addContainerListener(new java.awt.event.ContainerAdapter() {
             @Override
@@ -83,24 +99,80 @@ public class MainApplication extends JPanel {
                 });
             }
         });
-  }
+        
+        
+        Timer refreshTimer = new Timer(30000, e -> {
+        if (productService != null) {
+            try {
+                productService.refreshProducts();
+            } catch (IOException ex) {
+                System.getLogger(MainApplication.class.getName()).log(System.Logger.Level.ERROR, (String) null, ex);
+            }
+            SwingUtilities.invokeLater(() -> {
+                updateCartDisplay();
+                System.out.println("🔄 Auto-refreshed products. Count: " + productService.getProductCount());
+            });
+        }
+    });
+    refreshTimer.start();
+    
+    // Add F5 shortcut to refresh
+    this.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(
+        KeyStroke.getKeyStroke(KeyEvent.VK_F5, 0), "refreshProducts"
+    );
+    this.getActionMap().put("refreshProducts", new AbstractAction() {
+        @Override
+        public void actionPerformed(ActionEvent e) {
+            if (productService != null) {
+                try {
+                    productService.refreshProducts();
+                } catch (IOException ex) {
+                    System.getLogger(MainApplication.class.getName()).log(System.Logger.Level.ERROR, (String) null, ex);
+                }
+                updateCartDisplay();
+                Notifications.getInstance().show(Notifications.Type.SUCCESS, 
+                    Notifications.Location.TOP_CENTER, 
+                    "Inventory refreshed! (" + productService.getProductCount() + " products)");
+            }
+        }
+    });
+    }
 
-
-private void Initializers() {
+    
+    private void Initializers() {
     try {
         // Get owner ID from LicenseManager
-        OwnersID = Utility.LicenseManager.getOwnerId();
+        OwnersID = LicenseManager.getOwnerId();
         if (OwnersID == -1) {
-            // Fallback – maybe show error or restart onboarding
-            Notifications.getInstance().show(Notifications.Type.ERROR, 
-                "Owner ID not found. Please restart and activate your license.");
-            // Optionally, exit or show a setup dialog
+            Notifications.getInstance().show(Notifications.Type.ERROR,
+                    "Owner ID not found. Please restart and activate your license.");
+            return;
         }
 
-        productService = new ProductService();
-        cartService = new CartService(OwnersID);
-    } catch (SQLException ex) {
-            System.getLogger(MainApplication.class.getName()).log(System.Logger.Level.ERROR, (String) null, ex);
+        // ✅ Get API token from LicenseManager (store it during onboarding)
+        String apiToken = LicenseManager.getApiToken();
+        
+        // If no token stored, try to login automatically
+        if (apiToken == null || apiToken.isEmpty()) {
+            String[] data = LicenseManager.getSavedData();
+            if (data.length >= 5) {
+                String email = data[4].trim(); // email is stored at index 4
+                // You need to store the password or use a different auth method
+                // For now, we'll show a login dialog or use a stored token
+            }
+        } else {
+            // Set the token in ApiClient
+            ApiClient.getInstance().setToken(apiToken);
+        }
+
+        // Initialize product service - this will now load products from API
+        productService = new ProductService(OwnersID);
+        cartService = new CartService(OwnersID, productService);
+
+    } catch (Exception ex) {
+        ex.printStackTrace();
+        Notifications.getInstance().show(Notifications.Type.ERROR, 
+            "Failed to initialize application: " + ex.getMessage());
     }
 }
 
@@ -240,41 +312,58 @@ private void Initializers() {
             changeLabel.setText("Change: R0.00");
         }
     }
+    
+
+private void refreshProducts() throws IOException {
+    if (productService != null) {
+        productService.refreshProducts();
+        Notifications.getInstance().show(Notifications.Type.INFO, "Products refreshed!");
+    }
+}
 
     // -------------------------------------------------------------------------
     // Common checkout execution (used by Card and Cash)
     // -------------------------------------------------------------------------
-    private void doCheckout(String method) {
-        boolean success = cartService.checkout(method, OwnersID);
-        if (success) {
-            Notifications.getInstance().show(Notifications.Type.SUCCESS, "Sale completed!");
-            updateCartDisplay();
-            itemScanner1.getTextArea().setText("");
-            itemScanner1.getField().requestFocusInWindow();
-        } else {
-            Notifications.getInstance().show(Notifications.Type.ERROR, "Checkout failed. Please try again.");
-        }
+   private void doCheckout(String method) {
+    System.out.println("🔄 Processing " + method + " checkout...");
+    
+    boolean success = cartService.checkout(method, OwnersID);
+    
+    if (success) {
+        Notifications.getInstance().show(Notifications.Type.SUCCESS, 
+            Notifications.Location.TOP_CENTER, 
+            "✅ Sale completed!");
+        updateCartDisplay();
+        itemScanner1.getTextArea().setText("");
+        itemScanner1.getField().requestFocusInWindow();
+    } else {
+        Notifications.getInstance().show(Notifications.Type.ERROR, 
+            Notifications.Location.TOP_CENTER,
+            "❌ Checkout failed. Please try again.");
     }
+}
 
     // -------------------------------------------------------------------------
     // Card payment flow
     // -------------------------------------------------------------------------
     private void openCardPaymentModal() {
-        if (cartService.isEmpty()) {
-            Notifications.getInstance().show(Notifications.Type.WARNING, "Cart is empty!");
-            return;
-        }
-
-        PaymentProcessing paymentDialog = new PaymentProcessing(
-                (JFrame) SwingUtilities.getWindowAncestor(this), true);
-
-        paymentDialog.AddOkbuttonActionListner(e -> {
-            doCheckout("Card");
-            paymentDialog.dispose();
-        });
-
-        paymentDialog.setVisible(true);
+    if (cartService.isEmpty()) {
+        Notifications.getInstance().show(Notifications.Type.WARNING, "Cart is empty!");
+        return;
     }
+
+    PaymentProcessing paymentDialog = new PaymentProcessing(
+            (JFrame) SwingUtilities.getWindowAncestor(this), true);
+
+    paymentDialog.AddOkbuttonActionListner(e -> {
+        // The user clicked OK on the card payment modal
+        System.out.println("🔄 Card payment confirmed by user. Processing checkout...");
+        doCheckout("Card");
+        paymentDialog.dispose();
+    });
+
+    paymentDialog.setVisible(true);
+}
 
 
     private void Display() {
@@ -290,27 +379,37 @@ private void Initializers() {
         }
     }
 
-    private void processBarcode() throws SQLException {
-        String itemBarcode = itemScanner1.BardoceField();
-        if (itemBarcode.isEmpty()) {
-            return;
-        }
+   private void processBarcode() throws SQLException {
+    String itemBarcode = itemScanner1.BardoceField();
+    if (itemBarcode.isEmpty()) {
+        return;
+    }
 
-        ModelProduct product = productService.getProductbyBacrode(itemBarcode);
-        if (product == null) {
-            Notifications.getInstance().show(Notifications.Type.WARNING,
-                    Notifications.Location.TOP_CENTER,
-                    "No item found with the requested barcode");
-            itemScanner1.getField().setText("");
-            itemScanner1.getField().requestFocusInWindow();
-            return;
-        }
+    System.out.println("🔍 Scanning barcode: " + itemBarcode);
 
-        displayProductInfo(product);
-        addToCartWithQuantity(product);
+    ModelProduct product = productService.getProductbyBacrode(itemBarcode);
+    
+    if (product == null) {
+        // Debug: print all cached product barcodes
+        System.out.println("❌ Product not found. Cached products:");
+        for (ModelProduct p : productService.getProductsByOwner(OwnersID)) {
+            System.out.println("   - Barcode: " + p.getBarcode() + " | Name: " + p.getProductName());
+        }
+        
+        Notifications.getInstance().show(Notifications.Type.WARNING,
+                Notifications.Location.TOP_CENTER,
+                "No item found with barcode: " + itemBarcode);
         itemScanner1.getField().setText("");
         itemScanner1.getField().requestFocusInWindow();
+        return;
     }
+
+    System.out.println("✅ Found product: " + product.getProductName());
+    displayProductInfo(product);
+    addToCartWithQuantity(product);
+    itemScanner1.getField().setText("");
+    itemScanner1.getField().requestFocusInWindow();
+}
 
     private void setupBarcodeScanner() {
         javax.swing.JTextField barcodeField = itemScanner1.getField();
@@ -375,7 +474,19 @@ private void Initializers() {
     private void updateCartDisplay() {
         itemsContainer.removeAll();
 
-        List<ModelCartItem> items = cartService.getCartItems();
+    // Check if cartService is available
+    if (cartService == null) {
+        JLabel errorLabel = new JLabel("Cart service unavailable. Please restart.");
+        errorLabel.setFont(new Font("SansSerif", Font.BOLD, 14));
+        errorLabel.setForeground(Color.RED);
+        itemsContainer.add(errorLabel);
+        itemsContainer.revalidate();
+        itemsContainer.repaint();
+        return;
+    }
+
+    List<ModelCartItem> items = cartService.getCartItems();
+       
         if (items.isEmpty()) {
             JLabel emptyLabel = new JLabel("No items in cart");
             emptyLabel.setFont(new Font("SansSerif", Font.ITALIC, 14));
@@ -391,6 +502,8 @@ private void Initializers() {
                 itemsContainer.add(Box.createVerticalStrut(5));
             }
         }
+        
+    
 
         itemsContainer.revalidate();
         itemsContainer.repaint();
