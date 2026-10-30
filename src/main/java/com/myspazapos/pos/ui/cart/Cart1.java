@@ -46,6 +46,8 @@ public class Cart1 extends javax.swing.JPanel {
 
     private JButton cardButton;
     private JButton cashButton;
+    /** Shown only when SnapScan is configured, so no button ever offers a dead gateway. */
+    private JButton snapscanButton;
 
     public Cart1() {
         build();
@@ -111,7 +113,16 @@ public class Cart1 extends javax.swing.JPanel {
         cashButton.setPreferredSize(new Dimension(100, 50));
         cashButton.setMaximumSize(new Dimension(Integer.MAX_VALUE, 50));
 
+        // SnapScan gets its own button rather than being a label on the card button: the two are
+        // separate gateways with separate merchant accounts, so a shop may well have both.
+        snapscanButton = paymentButton("SnapScan", false);
+        snapscanButton.setPreferredSize(new Dimension(100, 50));
+        snapscanButton.setMaximumSize(new Dimension(Integer.MAX_VALUE, 50));
+        snapscanButton.setVisible(false);
+
         card.add(cardButton);
+        card.add(Box.createVerticalStrut(10));
+        card.add(snapscanButton);
         card.add(Box.createVerticalStrut(10));
         card.add(cashButton);
 
@@ -222,6 +233,22 @@ public class Cart1 extends javax.swing.JPanel {
 
     public void addCardButtonActionListener(ActionListener listener) {
         cardButton.addActionListener(listener);
+    }
+
+    /**
+     * Shows or hides the SnapScan button.
+     *
+     * <p>Hidden by default: offering it to a shop that has no SnapScan key would send the operator
+     * into a payment that cannot be taken.
+     */
+    public void setSnapscanAvailable(boolean available) {
+        snapscanButton.setVisible(available);
+        snapscanButton.revalidate();
+        snapscanButton.repaint();
+    }
+
+    public void addSnapscanButtonActionListener(ActionListener listener) {
+        snapscanButton.addActionListener(listener);
     }
 
     public void addCashButtonActionListener(ActionListener listener) {

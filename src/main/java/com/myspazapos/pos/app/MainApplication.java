@@ -116,6 +116,9 @@ public class MainApplication extends JPanel {
                 } else {
                     cart11.setCardButtonLabel("Card payment");
                 }
+                // Only offer SnapScan when the server says this shop can actually charge on it.
+                cart11.setSnapscanAvailable(
+                        PaymentGatewayService.providerIds(caps).contains("snapscan"));
             }
         }.execute();
     }
@@ -197,6 +200,9 @@ public class MainApplication extends JPanel {
 
         // Card button -> open payment modal
         cart11.addCardButtonActionListener(e -> openCardPaymentModal());
+
+        // SnapScan is its own gateway, so it gets its own button rather than sharing the card one.
+        cart11.addSnapscanButtonActionListener(e -> startGatewayPayment("snapscan"));
 
         // Cash button -> show calculator
         cart11.addCashButtonActionListener(e -> showCashCalculator());
