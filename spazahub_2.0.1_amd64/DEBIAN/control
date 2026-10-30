@@ -1,9 +1,0 @@
-Package: spazahub
-Version: 2.0.1
-Architecture: amd64
-Maintainer: Kamogelo Sekati
-Depends: openjdk-21-jre
-Section: custom
-Priority: optional
-Description: SpazaHub Point of Sale System
- A lightweight management and PoS system.

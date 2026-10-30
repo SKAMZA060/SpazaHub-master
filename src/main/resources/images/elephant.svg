@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img"
+    aria-label="MySpazaPOS elephant logo">
+    <title>MySpazaPOS</title>
+    <rect width="64" height="64" rx="14" fill="#0d1710" />
+    <g fill="#b7ff64">
+        <ellipse cx="15" cy="28" rx="10" ry="13" />
+        <ellipse cx="49" cy="28" rx="10" ry="13" />
+        <circle cx="32" cy="26" r="14" />
+    </g>
+    <path d="M32 36v11q0 10-8 10t-6-6" fill="none" stroke="#b7ff64" stroke-width="8" stroke-linecap="round" />
+    <g fill="#0d1710">
+        <circle cx="26.5" cy="23.5" r="2.2" />
+        <circle cx="37.5" cy="23.5" r="2.2" />
+    </g>
+</svg>

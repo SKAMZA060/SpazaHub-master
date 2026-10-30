@@ -1,0 +1,73 @@
+name: Package desktop client
+
+# Windows installers cannot be cross-built from Linux (jpackage needs the target platform, and
+# the .msi needs the WiX toolset), so both platforms are built here on their own runners.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "App version, e.g. 1.0.0"
+        required: true
+        default: "1.0.0"
+  push:
+    tags:
+      - "v*"
+
+env:
+  APP_VERSION: ${{ github.event.inputs.version || '1.0.0' }}
+
+jobs:
+  linux:
+    name: Linux (.deb + app image)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      # jpackage needs fakeroot to assemble the .deb.
+      - name: Install packaging tools
+        run: sudo apt-get update && sudo apt-get install -y fakeroot
+
+      - name: Build installers
+        run: ./scripts/package-linux.sh "$APP_VERSION"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: myspazapos-linux-${{ env.APP_VERSION }}
+          path: |
+            dist/*.deb
+            dist/MySpazaPOS/**
+          if-no-files-found: error
+
+  windows:
+    name: Windows (.msi + app image)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Install WiX Toolset (required for .msi)
+        run: choco install wixtoolset --no-progress -y
+
+      - name: Build installers
+        shell: pwsh
+        run: ./scripts/package-windows.ps1 -Version "$env:APP_VERSION"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: myspazapos-windows-${{ env.APP_VERSION }}
+          path: |
+            dist/*.msi
+            dist/MySpazaPOS/**
+          if-no-files-found: error
