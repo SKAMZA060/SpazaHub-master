@@ -42,7 +42,7 @@ public class ProductCache {
             Files.writeString(temp, GSON.toJson(products), StandardCharsets.UTF_8);
             Files.move(temp, FILE, StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException e) {
-            System.out.println("⚠️ Could not save the offline product cache: " + e.getMessage());
+            Log.info("⚠️ Could not save the offline product cache: " + e.getMessage());
         }
     }
 
@@ -55,7 +55,7 @@ public class ProductCache {
             List<ModelProduct> products = GSON.fromJson(json, LIST_TYPE);
             return products == null ? new ArrayList<>() : new ArrayList<>(products);
         } catch (Exception e) {
-            System.out.println("⚠️ Could not read the offline product cache: " + e.getMessage());
+            Log.info("⚠️ Could not read the offline product cache: " + e.getMessage());
             return new ArrayList<>();
         }
     }

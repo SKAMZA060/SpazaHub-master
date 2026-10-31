@@ -13,6 +13,7 @@ import com.myspazapos.pos.setup.SplashScreen;
 import com.myspazapos.pos.util.ModernFlatLafThemeManager;
 import com.myspazapos.pos.util.ModernFlatLafThemeManager.ThemeType;
 import com.myspazapos.pos.util.LicenseManager;
+import com.myspazapos.pos.util.Log;
 import com.myspazapos.pos.util.ApiClient;
 import java.awt.Image;
 import java.io.IOException;
@@ -35,64 +36,67 @@ public class MySpazaPos {
             boolean needsOnboarding = true;
 
             try {
-                System.out.println("🔍 Checking license file...");
-                System.out.println("  - File exists: " + LicenseManager.isLicenseSaved());
-                
+                Log.info("Starting MySpazaPOS desktop till");
+                Log.info("Licence file present: " + LicenseManager.isLicenseSaved());
+
                 if (LicenseManager.isLicenseSaved()) {
-                    // Print file contents for debugging
                     String[] data = LicenseManager.getSavedData();
-                    System.out.println("  - License data lines: " + data.length);
-                    System.out.println("  - OwnerId: " + LicenseManager.getOwnerId());
-                    System.out.println("  - Expiry: " + LicenseManager.getExpiryDate());
-                    System.out.println("  - Active: " + LicenseManager.isActive());
-                    
-                    // Check if license is valid
+                    Log.info("Licence owner " + LicenseManager.getOwnerId()
+                            + ", expiry " + LicenseManager.getExpiryDate()
+                            + ", active " + LicenseManager.isActive()
+                            + ", lines " + (data == null ? 0 : data.length));
+
                     if (LicenseManager.isLicenseValid()) {
                         // The licence key lets the client replace a token the server has expired.
                         ApiClient.getInstance().setLicenseKey(LicenseManager.getSavedLicenseKey());
 
-                        // Check if we have an API token
                         String apiToken = LicenseManager.getApiToken();
-                        System.out.println("  - API Token exists: " + (apiToken != null && !apiToken.isEmpty()));
-                        
-                        if (apiToken != null && !apiToken.isEmpty()) {
+                        boolean hasToken = apiToken != null && !apiToken.isEmpty();
+
+                        if (hasToken) {
                             ApiClient.getInstance().setToken(apiToken);
                             licenseValid = true;
                             needsOnboarding = false;
-                            System.out.println("✅ License is valid! Skipping onboarding.");
+                            Log.info("Saved session found; opening the till");
                         } else if (ApiClient.getInstance().renewToken()) {
-                            // Licence is still good and only the token was missing: there is no
-                            // reason to make the shop retype its activation key.
+                            // The licence is good and only the token was missing: there is no reason
+                            // to make the shop retype its activation key.
                             licenseValid = true;
                             needsOnboarding = false;
-                            System.out.println("✅ Token re-issued from the saved license key.");
+                            Log.info("Token re-issued from the saved licence key");
                         } else {
-                            System.out.println("⚠️ No API token found in license file.");
-                            // Don't clear the license, just re-onboard to get a new token
+                            // A valid licence with no token and no way to mint one. That is almost
+                            // always the network, not the licence, so the licence is KEPT and the
+                            // shop is asked to activate again rather than being told it expired.
+                            Log.warn("Valid licence but no session and the server was unreachable; "
+                                    + "asking the shop to activate again");
                             needsOnboarding = true;
                         }
                     } else {
-                        System.out.println("❌ License validation failed.");
-                        // Only clear if truly invalid (expired or inactive)
-                        if (!LicenseManager.isActive()) {
-                            System.out.println("  - License is inactive. Clearing...");
+                        // Only a licence that is genuinely unusable clears the stored file. A read
+                        // error or a transient problem must not destroy an activation key the shop
+                        // would have to obtain again.
+                        boolean genuinelyInvalid = LicenseManager.isLicenseReallyInvalid();
+                        Log.warn("Licence is not usable. Genuinely invalid: " + genuinelyInvalid);
+                        if (genuinelyInvalid) {
                             LicenseManager.clearLicense();
-                        } else if (LicenseManager.getExpiryDate() != null) {
-                            System.out.println("  - License may be expired. Clearing...");
-                            LicenseManager.clearLicense();
+                            Log.warn("Stored licence cleared; the shop will need to activate again");
                         }
                         needsOnboarding = true;
                     }
                 } else {
-                    System.out.println("❌ No license file found.");
+                    Log.info("No licence file yet; showing activation");
                     needsOnboarding = true;
                 }
-            } catch (Exception e) {
-                e.printStackTrace();
+            } catch (Exception failure) {
+                // A crash while reading the licence used to force a full re-onboarding, which meant
+                // a disk hiccup looked identical to an expired licence. Keep whatever is stored and
+                // let activation decide, rather than destroying a working key over an unknown error.
+                Log.error("Licence check failed; keeping the stored licence and showing activation",
+                        failure);
                 needsOnboarding = true;
             }
-            
-           
+
             javax.swing.JFrame mainFrame = new javax.swing.JFrame("MySpazaPOS");
             mainFrame.setDefaultCloseOperation(javax.swing.JFrame.EXIT_ON_CLOSE);
             // Must be decided before the frame is displayable - a peer cannot drop its decorations
@@ -104,15 +108,15 @@ public class MySpazaPos {
             java.awt.Image brandIcon = AppIcon.image(64);
             if (brandIcon != null) {
                 mainFrame.setIconImage(brandIcon);
-                System.out.println("✅ Brand icon set.");
+                Log.info("Brand icon applied");
             }
 
             if (!needsOnboarding) {
-                System.out.println("🚀 Launching Main Application...");
+                Log.info("Opening the till");
                 mainFrame.getContentPane().add(new MainApplication());
                 mainFrame.setExtendedState(javax.swing.JFrame.MAXIMIZED_BOTH);
             } else {
-                System.out.println("📋 Launching Onboarding...");
+                Log.info("Opening activation");
                 mainFrame.getContentPane().add(new Onboarding());
                 mainFrame.setSize(868, 479);
                 mainFrame.setLocationRelativeTo(null);
@@ -128,7 +132,7 @@ public class MySpazaPos {
                 splash = new SplashScreen((java.awt.Frame) null, false);
                 splash.setVisible(true);
             } catch (Exception splashFailure) {
-                System.out.println("⚠️ Splash unavailable: " + splashFailure.getMessage());
+                Log.warn("Splash unavailable: " + splashFailure.getMessage());
                 splash = null;
             }
 

@@ -1,5 +1,7 @@
 package com.myspazapos.pos.service;
 
+import com.myspazapos.pos.util.Log;
+
 import com.myspazapos.pos.util.ApiClient;
 import com.myspazapos.pos.util.ApiHttpException;
 import com.myspazapos.pos.util.SaleQueue;
@@ -40,7 +42,7 @@ public class SaleSyncService {
             // before trying to push, otherwise every attempt fails before it reaches the network.
             if (apiClient.getToken() == null || apiClient.getToken().isEmpty()) {
                 if (!apiClient.renewToken()) {
-                    System.out.println("📴 No token yet - offline sales stay queued.");
+                    Log.info("📴 No token yet - offline sales stay queued.");
                     return 0;
                 }
             }
@@ -51,13 +53,13 @@ public class SaleSyncService {
                     // The server either stored it or recognised the key and returned the original.
                     SaleQueue.remove(queued.requestId());
                     synced++;
-                    System.out.println("✅ Synced offline sale " + queued.requestId()
+                    Log.info("Synced offline sale " + queued.requestId()
                             + (result != null && result.getId() != null ? " as order " + result.getId() : ""));
                 } catch (ApiHttpException e) {
                     int status = e.getStatusCode();
                     if (status >= 500 || status == 401 || status == 403) {
                         // Server trouble or an auth problem: keep the sale and try again later.
-                        System.out.println("⏳ Server could not take sale " + queued.requestId()
+                        Log.warn("Server could not take sale " + queued.requestId()
                                 + " yet (HTTP " + status + ")");
                         break;
                     }
@@ -65,11 +67,11 @@ public class SaleSyncService {
                     SaleQueue.markRejected(queued, e.getMessage());
                 } catch (IOException e) {
                     // Still offline - stop here so the queue keeps its order.
-                    System.out.println("📴 Still offline: " + e.getMessage());
+                    Log.info("📴 Still offline: " + e.getMessage());
                     break;
                 } catch (RuntimeException e) {
                     // Never let one bad record kill the sync loop.
-                    System.out.println("⚠️ Skipping queued sale " + queued.requestId() + ": " + e.getMessage());
+                    Log.info("⚠️ Skipping queued sale " + queued.requestId() + ": " + e.getMessage());
                     break;
                 }
             }

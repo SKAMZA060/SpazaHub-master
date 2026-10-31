@@ -9,6 +9,7 @@ import com.myspazapos.pos.util.Ui;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
+import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.Timer;
@@ -38,6 +39,10 @@ public class Header extends javax.swing.JPanel {
     private JLabel shopLetter;
     private Ui.Pill syncPill;
     private String syncStatus;
+
+    /** What to do when the till is asked to close. Set by the application, which knows how. */
+    private Runnable onCloseTill;
+    private JButton closeTillButton;
 
     public Header() {
         build();
@@ -94,6 +99,26 @@ public class Header extends javax.swing.JPanel {
         dateLabel.setForeground(Brand.TEXT_MUTED);
         right.add(dateLabel);
 
+        // The window is undecorated, so there is no title bar and no close button. Without this
+        // there was no visible way to shut the till down at all - staff had to know about Alt+F4,
+        // and nothing flushed the pending-sales queue on the way out.
+        closeTillButton = new JButton("Close till");
+        closeTillButton.setFocusable(false);
+        closeTillButton.setToolTipText("Send any waiting sales, then close MySpazaPOS");
+        closeTillButton.setFont(Brand.font(Font.PLAIN, 12));
+        closeTillButton.setForeground(Brand.TEXT_MUTED);
+        closeTillButton.setBackground(Brand.SURFACE);
+        closeTillButton.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(Brand.BORDER, 1),
+                new EmptyBorderish()));
+        closeTillButton.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
+        closeTillButton.addActionListener(e -> {
+            if (onCloseTill != null) {
+                onCloseTill.run();
+            }
+        });
+        right.add(closeTillButton);
+
         add(left, BorderLayout.WEST);
         add(right, BorderLayout.EAST);
     }
@@ -130,6 +155,15 @@ public class Header extends javax.swing.JPanel {
         syncPill.setForeground(Brand.WARNING);
         syncPill.setVisible(true);
         revalidate();
+    }
+
+    /** Wires the "Close till" button. Passing null hides it. */
+    public void setOnCloseTill(Runnable action) {
+        this.onCloseTill = action;
+        if (closeTillButton != null) {
+            closeTillButton.setVisible(action != null);
+            revalidate();
+        }
     }
 
     public void setShopDetails(String shopName, String ownerName) {

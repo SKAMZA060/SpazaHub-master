@@ -208,10 +208,10 @@ private ApiClient() {
             }
             this.token = result.get("token").getAsString();
             LicenseManager.updateApiToken(this.token);
-            System.out.println("🔄 API token renewed.");
+            Log.info("🔄 API token renewed.");
             return true;
         } catch (Exception e) {
-            System.out.println("⚠️ Token renewal failed: " + e.getMessage());
+            Log.info("⚠️ Token renewal failed: " + e.getMessage());
             return false;
         }
     }
@@ -311,13 +311,13 @@ private static String loadBaseUrl() {
     // without editing the jar, e.g. SPAZAHUB_SERVER_URL=https://myspazapos.co.za/api/desktop
     String fromEnv = System.getenv(SERVER_URL_ENV);
     if (fromEnv != null && !fromEnv.isBlank()) {
-        System.out.println("🌐 Using server URL from " + SERVER_URL_ENV + ": " + fromEnv);
+        Log.info("🌐 Using server URL from " + SERVER_URL_ENV + ": " + fromEnv);
         return normalizeUrl(fromEnv);
     }
 
     String url = System.getProperty("spazahub.server.url");
     if (url != null && !url.isEmpty()) {
-        System.out.println("🌐 Using server URL from system property: " + url);
+        Log.info("🌐 Using server URL from system property: " + url);
         return normalizeUrl(url);
     }
 
@@ -329,7 +329,7 @@ private static String loadBaseUrl() {
             props.load(is);
             String serverUrl = props.getProperty("server.url");
             if (serverUrl != null && !serverUrl.isEmpty()) {
-                System.out.println("🌐 Using server URL from user config: " + serverUrl);
+                Log.info("🌐 Using server URL from user config: " + serverUrl);
                 return normalizeUrl(serverUrl);
             }
         } catch (IOException ignored) {}
@@ -343,7 +343,7 @@ private static String loadBaseUrl() {
             props.load(is);
             String serverUrl = props.getProperty("server.url");
             if (serverUrl != null && !serverUrl.isEmpty()) {
-                System.out.println("🌐 Using server URL from local config: " + serverUrl);
+                Log.info("🌐 Using server URL from local config: " + serverUrl);
                 return normalizeUrl(serverUrl);
             }
         } catch (IOException ignored) {}
@@ -356,7 +356,7 @@ private static String loadBaseUrl() {
             props.load(is);
             String serverUrl = props.getProperty("server.url");
             if (serverUrl != null && !serverUrl.isEmpty()) {
-                System.out.println("🌐 Using server URL from bundled config: " + serverUrl);
+                Log.info("🌐 Using server URL from bundled config: " + serverUrl);
                 return serverUrl;
             }
         }
@@ -364,7 +364,7 @@ private static String loadBaseUrl() {
 
     // No silent localhost fallback: a build that ships without a configured server should stop
     // with an explanation instead of quietly sending a shop's sales to a machine that is not there.
-    System.out.println("❌ No server URL configured.");
+    Log.info("❌ No server URL configured.");
     return null;
 }
 

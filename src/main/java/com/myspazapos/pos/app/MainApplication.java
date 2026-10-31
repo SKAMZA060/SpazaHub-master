@@ -1,5 +1,7 @@
 package com.myspazapos.pos.app;
 
+import com.myspazapos.pos.util.Log;
+
 import com.myspazapos.pos.util.Brand;
 
 import com.myspazapos.pos.util.Animation;
@@ -8,6 +10,7 @@ import com.myspazapos.pos.util.ThemeSupport;
 import com.myspazapos.pos.service.CartService;
 import com.myspazapos.pos.service.ProductService;
 import com.myspazapos.pos.service.SaleSyncService;
+import com.myspazapos.pos.service.TerminalHeartbeatService;
 import com.myspazapos.pos.util.LicenseManager;
 import com.myspazapos.pos.util.ShopProfile;
 import com.myspazapos.pos.util.ApiClient;
@@ -50,6 +53,7 @@ public class MainApplication extends JPanel {
     private ProductService productService;
     private CartService cartService;
     private SaleSyncService saleSyncService;
+    private TerminalHeartbeatService heartbeatService;
     private Timer syncTimer;
     private boolean revealed;
     private int OwnersID = -1;
@@ -136,14 +140,90 @@ public class MainApplication extends JPanel {
         syncTimer = new Timer(60000, e -> syncSalesNow());
         syncTimer.start();
         syncSalesNow();
+
+        // Tells the Hub this till is alive, and - when it recovers - how long it was not. The
+        // operator otherwise has no way to tell a trading shop from a switched-off one.
+        heartbeatService = new TerminalHeartbeatService(ApiClient.getInstance(), saleSyncService);
+        heartbeatService.start();
+
+        if (header1 != null) {
+            header1.setOnCloseTill(this::closeTill);
+        }
+    }
+
+    /**
+     * Closes the till properly.
+     *
+     * <p>The window is undecorated, so this is the only exit a cashier has. It exists because
+     * nothing could be sent after the process died: an offline queue is only useful if it is given
+     * a chance to drain. So the sequence is confirm, try to flush, then stop.
+     *
+     * <p>Never blocks indefinitely. A shop closing up on a dead network must still be able to go
+     * home, so an unsent queue is reported and the app closes anyway - the queue persists on disk
+     * and drains the next time the till opens.
+     */
+    private void closeTill() {
+        int pending = saleSyncService == null ? 0 : saleSyncService.pendingCount();
+        String message = pending == 0
+                ? "Close MySpazaPOS?"
+                : "Close MySpazaPOS?\n\n" + pending + " sale(s) have not reached the server yet. "
+                        + "They are kept on this till and sent the next time it opens.";
+
+        int choice = JOptionPane.showConfirmDialog(this, message, "Close till",
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE);
+        if (choice != JOptionPane.OK_OPTION) {
+            return;
+        }
+
+        if (syncTimer != null) {
+            syncTimer.stop();
+        }
+        if (heartbeatService != null) {
+            heartbeatService.stop();
+        }
+
+        Notifications.getInstance().show(Notifications.Type.INFO,
+                pending == 0 ? "Closing till…" : "Sending " + pending + " waiting sale(s)…");
+
+        // Give the queue a bounded chance to drain; the till must not hang on a dead network.
+        Thread closer = new Thread(() -> {
+            int sent = 0;
+            try {
+                if (saleSyncService != null) {
+                    sent = saleSyncService.syncPending();
+                }
+            } catch (Exception e) {
+                Log.warn("Could not flush pending sales before closing: " + e.getMessage());
+            }
+            int remaining = saleSyncService == null ? 0 : saleSyncService.pendingCount();
+            Log.info("Closing till. Flushed " + sent + ", still pending " + remaining);
+            final int left = remaining;
+            SwingUtilities.invokeLater(() -> {
+                if (left > 0) {
+                    JOptionPane.showMessageDialog(this,
+                            left + " sale(s) could not be sent and will be sent the next time "
+                                    + "the till opens. Do not delete the .spazahub folder.",
+                            "Closed with unsent sales", JOptionPane.WARNING_MESSAGE);
+                }
+                System.exit(0);
+            });
+        }, "close-till");
+        closer.setDaemon(false);
+        closer.start();
     }
 
     private void syncSalesNow() {
         if (saleSyncService == null) {
             return;
         }
+        int waitingBefore = saleSyncService.pendingCount();
         Thread worker = new Thread(() -> {
             int synced = saleSyncService.syncPending();
+            // Sales waiting and none of them moving means the Hub is unreachable. Timing the outage
+            // from here is more accurate than waiting for the next heartbeat to fail.
+            if (synced == 0 && waitingBefore > 0 && heartbeatService != null) {
+                heartbeatService.noteUnreachable();
+            }
             SwingUtilities.invokeLater(() -> {
                 updatePendingIndicator();
                 if (synced > 0) {
@@ -226,7 +306,7 @@ public class MainApplication extends JPanel {
                 }
                 SwingUtilities.invokeLater(() -> {
                     updateCartDisplay();
-                    System.out.println("🔄 Auto-refreshed products. Count: " + productService.getProductCount());
+                    Log.info("🔄 Auto-refreshed products. Count: " + productService.getProductCount());
                 });
             }
         });
@@ -737,7 +817,7 @@ public class MainApplication extends JPanel {
                 }
             }
         } catch (Exception e) {
-            e.printStackTrace();
+            Log.error("Unexpected failure", e);
         }
     }
 
@@ -747,15 +827,15 @@ public class MainApplication extends JPanel {
             return;
         }
 
-        System.out.println("🔍 Scanning barcode: " + itemBarcode);
+        Log.info("🔍 Scanning barcode: " + itemBarcode);
 
         ModelProduct product = productService.getProductbyBacrode(itemBarcode);
 
         if (product == null) {
             // Debug: print all cached product barcodes
-            System.out.println("❌ Product not found. Cached products:");
+            Log.info("❌ Product not found. Cached products:");
             for (ModelProduct p : productService.getProductsByOwner(OwnersID)) {
-                System.out.println("   - Barcode: " + p.getBarcode() + " | Name: " + p.getProductName());
+                Log.info("   - Barcode: " + p.getBarcode() + " | Name: " + p.getProductName());
             }
 
             Notifications.getInstance().show(Notifications.Type.WARNING,
@@ -766,7 +846,7 @@ public class MainApplication extends JPanel {
             return;
         }
 
-        System.out.println("✅ Found product: " + product.getProductName());
+        Log.info("✅ Found product: " + product.getProductName());
         displayProductInfo(product);
         addToCartWithQuantity(product);
         itemScanner1.getField().setText("");
@@ -904,7 +984,7 @@ private void printReceipt(String paymentMethod, double change, List<ModelCartIte
                           String paymentLink) {
     try {
         if (items == null || items.isEmpty()) {
-            System.out.println("No items to print.");
+            Log.info("No items to print.");
             return;
         }
 
@@ -933,7 +1013,7 @@ private void printReceipt(String paymentMethod, double change, List<ModelCartIte
         printer.printToThermalPrinter();   // ESC/POS printing
         Notifications.getInstance().show(Notifications.Type.SUCCESS, "Receipt printed!");
     } catch (Exception e) {
-        e.printStackTrace();
+        Log.error("Unexpected failure", e);
         Notifications.getInstance().show(Notifications.Type.ERROR,
                 "Failed to print receipt: " + e.getMessage());
     }

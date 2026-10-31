@@ -122,7 +122,7 @@ public class ModernFlatLafThemeManager {
                 : "/Themes/FlatDark.properties";
         try (InputStream in = ModernFlatLafThemeManager.class.getResourceAsStream(resource)) {
             if (in == null) {
-                System.out.println("⚠️ " + resource + " not found; using FlatLaf defaults.");
+                Log.info("⚠️ " + resource + " not found; using FlatLaf defaults.");
                 return;
             }
             Properties properties = new Properties();
@@ -132,9 +132,9 @@ public class ModernFlatLafThemeManager {
                 defaults.put(key, properties.getProperty(key));
             }
             FlatLaf.setGlobalExtraDefaults(defaults);
-            System.out.println("🎨 Loaded " + defaults.size() + " FlatLaf defaults from " + resource + ".");
+            Log.info("🎨 Loaded " + defaults.size() + " FlatLaf defaults from " + resource + ".");
         } catch (IOException e) {
-            System.out.println("⚠️ Could not read " + resource + ": " + e.getMessage());
+            Log.info("⚠️ Could not read " + resource + ": " + e.getMessage());
         }
     }
 
@@ -156,7 +156,7 @@ public class ModernFlatLafThemeManager {
         try {
             setTheme(initialTheme, null);
         } catch (Exception e) {
-            System.err.println("Failed to initialize theme: " + e.getMessage());
+            Log.warn("Failed to initialize theme: " + e.getMessage());
             FlatLightLaf.setup();
         }
     }
@@ -186,7 +186,7 @@ public class ModernFlatLafThemeManager {
             frame.repaint();
         }
         
-        System.out.println("Theme changed to: " + theme.getDisplayName());
+        Log.info("Theme changed to: " + theme.getDisplayName());
     }
     
     /**

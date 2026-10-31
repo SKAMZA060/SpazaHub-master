@@ -44,7 +44,7 @@ public class ShopProfile {
                 properties.store(out, "Shop details used on printed receipts");
             }
         } catch (IOException e) {
-            System.out.println("⚠️ Could not save shop details: " + e.getMessage());
+            Log.info("⚠️ Could not save shop details: " + e.getMessage());
         }
     }
 
@@ -84,7 +84,7 @@ public class ShopProfile {
             values.put("owner", text(details, "ownerName"));
             save(values);
         } catch (Exception e) {
-            System.out.println("⚠️ Could not refresh shop details: " + e.getMessage());
+            Log.info("⚠️ Could not refresh shop details: " + e.getMessage());
         }
     }
 

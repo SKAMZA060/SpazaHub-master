@@ -51,14 +51,14 @@ public class PaymentSlipPrinter {
     /** Sends the slip to the thermal printer. */
     public void print() {
         if (paymentLink == null || paymentLink.trim().isEmpty()) {
-            System.err.println("No payment link to print.");
+            Log.warn("No payment link to print.");
             return;
         }
         try {
             byte[] data = generate();
             PrintService printer = findThermalPrinter();
             if (printer == null) {
-                System.err.println("No printer available.");
+                Log.warn("No printer available.");
                 return;
             }
             DocFlavor flavor = DocFlavor.BYTE_ARRAY.AUTOSENSE;
@@ -67,10 +67,10 @@ public class PaymentSlipPrinter {
             PrintRequestAttributeSet attributes = new HashPrintRequestAttributeSet();
             attributes.add(new Copies(1));
             job.print(doc, attributes);
-            System.out.println("Pay slip sent to " + printer.getName());
+            Log.info("Pay slip sent to " + printer.getName());
         } catch (Exception e) {
             // A printer problem must never abort a payment that is already in progress.
-            System.err.println("Pay slip print failed (non-fatal): " + e.getMessage());
+            Log.warn("Pay slip print failed (non-fatal): " + e.getMessage());
         }
     }
 

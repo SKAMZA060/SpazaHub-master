@@ -4,6 +4,8 @@
  */
 package com.myspazapos.pos.app;
 
+import com.myspazapos.pos.util.Log;
+
 import com.myspazapos.pos.util.Brand;
 
 import com.myspazapos.pos.util.ThemeSupport;
@@ -151,7 +153,7 @@ private String getApiTokenFromLicense(String licenseKey) {
         }
         return null;
     } catch (Exception e) {
-        e.printStackTrace();
+        Log.error("Unexpected failure", e);
         return null;
     }
 }
@@ -173,9 +175,9 @@ private String getApiTokenFromLicense(String licenseKey) {
         json.addProperty("licenseKey", licenseKey);
         String response = apiClient.postRawPublic("/license/verify", json.toString());
 
-        System.out.println("Raw response: " + response);
+        Log.info("Raw response: " + response);
         if (response == null || response.trim().isEmpty()) {
-            System.err.println("Empty response from server");
+            Log.warn("Empty response from server");
             return null;
         }
 
@@ -202,13 +204,13 @@ private String getApiTokenFromLicense(String licenseKey) {
             return info;
         } else {
             if (result.has("error")) {
-                System.err.println("Server error: " + result.get("error").getAsString());
+                Log.warn("Server error: " + result.get("error").getAsString());
             }
             return null;
         }
     } catch (Exception e) {
-        e.printStackTrace();
-        System.err.println("Error parsing response: " + e.getMessage());
+        Log.error("Unexpected failure", e);
+        Log.warn("Error parsing response: " + e.getMessage());
         return null;
     }
 }

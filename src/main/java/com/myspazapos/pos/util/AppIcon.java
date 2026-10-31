@@ -30,13 +30,13 @@ public final class AppIcon {
     public static Icon icon(int size) {
         URL url = AppIcon.class.getResource(SVG_PATH);
         if (url == null) {
-            System.out.println("⚠️ " + SVG_PATH + " is missing; no logo will be shown.");
+            Log.info("⚠️ " + SVG_PATH + " is missing; no logo will be shown.");
             return null;
         }
         try {
             return new FlatSVGIcon(url).derive(size, size);
         } catch (Exception e) {
-            System.out.println("⚠️ Could not load " + SVG_PATH + ": " + e.getMessage());
+            Log.info("⚠️ Could not load " + SVG_PATH + ": " + e.getMessage());
             return null;
         }
     }
@@ -66,7 +66,7 @@ public final class AppIcon {
             }
             return image;
         } catch (Exception e) {
-            System.out.println("⚠️ Could not rasterise the logo: " + e.getMessage());
+            Log.info("⚠️ Could not rasterise the logo: " + e.getMessage());
             return null;
         }
     }

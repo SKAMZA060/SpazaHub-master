@@ -22,7 +22,7 @@ public class LicenseManager {
         String content = key + "\n" + owner + "\n" + shop + "\n" + ownerId + "\n" 
                        + email + "\n" + expiry + "\n" + active + "\n" + safeToken;
         Files.writeString(PATH, content, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
-        System.out.println("✅ License saved successfully!");
+        Log.info("✅ License saved successfully!");
     }
 
     /**
@@ -46,9 +46,9 @@ public class LicenseManager {
             updated[7] = token.trim();
             Files.writeString(PATH, String.join("\n", updated),
                     StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
-            System.out.println("✅ API token refreshed and saved.");
+            Log.info("✅ API token refreshed and saved.");
         } catch (IOException e) {
-            System.out.println("⚠️ Could not persist the refreshed token: " + e.getMessage());
+            Log.warn("Could not persist the refreshed token: " + e.getMessage());
         }
     }
 
@@ -139,29 +139,29 @@ public class LicenseManager {
     public static boolean isLicenseValid() {
         try {
             if (!isLicenseSaved()) {
-                System.out.println("❌ No license file found");
+                Log.info("❌ No license file found");
                 return false;
             }
             
             // Debug: what we can safely report. The file also holds a live API token, so it is
             // never dumped to the console/log.
             String[] lines = getSavedData();
-            System.out.println("📄 License file found (" + lines.length + " fields)");
+            Log.info("📄 License file found (" + lines.length + " fields)");
             
             int ownerId = getOwnerId();
             if (ownerId == -1) {
-                System.out.println("❌ No ownerId found in license");
+                Log.info("❌ No ownerId found in license");
                 return false;
             }
             
             if (!isActive()) {
-                System.out.println("❌ License is inactive");
+                Log.info("❌ License is inactive");
                 return false;
             }
             
             String expiry = getExpiryDate();
             if (expiry == null || expiry.isEmpty()) {
-                System.out.println("❌ No expiry date found in license");
+                Log.info("❌ No expiry date found in license");
                 return false;
             }
             
@@ -169,18 +169,56 @@ public class LicenseManager {
                 LocalDate expiryDate = LocalDate.parse(expiry);
                 boolean isValid = expiryDate.isAfter(LocalDate.now());
                 if (!isValid) {
-                    System.out.println("❌ License expired on: " + expiry);
+                    Log.warn("Licence expired on " + expiry);
                 } else {
-                    System.out.println("✅ License valid until: " + expiry);
+                    Log.info("Licence valid until " + expiry);
                 }
                 return isValid;
             } catch (Exception e) {
-                System.out.println("❌ Failed to parse expiry date: " + expiry);
+                Log.warn("Could not parse the expiry date: " + expiry);
                 return false;
             }
             
         } catch (Exception e) {
-            e.printStackTrace();
+            Log.error("Could not read the licence file", e);
+            return false;
+        }
+    }
+
+    /**
+     * True only when the licence is genuinely unusable, as opposed to merely unreadable.
+     *
+     * <p>The difference decides whether an activation key gets destroyed. Expired, deactivated or
+     * missing-critical-field means the shop must activate again - there is no path forward with what
+     * is stored. A read error, a half-written file or a parse failure means we do not know, and the
+     * safe answer to "we do not know" is to keep the key and let the shop retry.
+     *
+     * <p>Getting this wrong is expensive in one direction only: a shop that has to obtain its
+     * activation key again is a shop that cannot trade today.
+     */
+    public static boolean isLicenseReallyInvalid() {
+        try {
+            if (!isLicenseSaved()) {
+                return true;
+            }
+            int ownerId = getOwnerId();
+            if (ownerId == -1) {
+                // Nothing identifies the shop in the stored file, so nothing can be activated with.
+                return true;
+            }
+            if (!isActive()) {
+                return true;
+            }
+            String expiry = getExpiryDate();
+            if (expiry == null || expiry.isEmpty()) {
+                return true;
+            }
+            LocalDate expiryDate = LocalDate.parse(expiry);
+            return !expiryDate.isAfter(LocalDate.now());
+        } catch (Exception unreadable) {
+            // We could not read it. That is not the same as it being invalid, and clearing it would
+            // remove the only copy the shop has.
+            Log.warn("Could not interpret the stored licence; keeping it: " + unreadable.getMessage());
             return false;
         }
     }
@@ -195,6 +233,6 @@ public class LicenseManager {
 
     public static void clearLicense() throws IOException {
         Files.deleteIfExists(PATH);
-        System.out.println("🗑️ License file cleared");
+        Log.info("🗑️ License file cleared");
     }
 }

@@ -1,5 +1,7 @@
 package com.myspazapos.pos.util;
 
+import com.myspazapos.pos.util.Log;
+
 import com.google.gson.Gson;
 import com.myspazapos.pos.dto.SaleOrderDTO;
 
@@ -61,7 +63,7 @@ public class SaleQueue {
                 files.add(file);
             }
         } catch (IOException e) {
-            System.out.println("⚠️ Could not list queued sales: " + e.getMessage());
+            Log.info("⚠️ Could not list queued sales: " + e.getMessage());
             return queued;
         }
         // Oldest first, so the books are written in the order the shop actually traded.
@@ -72,7 +74,7 @@ public class SaleQueue {
                 String json = Files.readString(file, StandardCharsets.UTF_8);
                 SaleOrderDTO sale = GSON.fromJson(json, SaleOrderDTO.class);
                 if (sale == null || sale.getItems() == null || sale.getItems().isEmpty()) {
-                    System.out.println("⚠️ Skipping unreadable queued sale " + file.getFileName());
+                    Log.info("⚠️ Skipping unreadable queued sale " + file.getFileName());
                     continue;
                 }
                 String requestId = sale.getRequestId();
@@ -82,7 +84,7 @@ public class SaleQueue {
                 }
                 queued.add(new QueuedSale(requestId, sale, file));
             } catch (Exception e) {
-                System.out.println("⚠️ Skipping unreadable queued sale " + file.getFileName()
+                Log.warn("Skipping unreadable queued sale " + file.getFileName()
                         + ": " + e.getMessage());
             }
         }
@@ -93,7 +95,7 @@ public class SaleQueue {
         try {
             Files.deleteIfExists(PENDING_DIR.resolve(requestId + ".json"));
         } catch (IOException e) {
-            System.out.println("⚠️ Could not delete synced sale " + requestId + ": " + e.getMessage());
+            Log.info("⚠️ Could not delete synced sale " + requestId + ": " + e.getMessage());
         }
     }
 
@@ -110,9 +112,9 @@ public class SaleQueue {
             Files.move(queued.file(), target, StandardCopyOption.REPLACE_EXISTING);
             Files.writeString(REJECTED_DIR.resolve(queued.requestId() + ".reason.txt"),
                     reason == null ? "" : reason, StandardCharsets.UTF_8);
-            System.out.println("⚠️ Sale " + queued.requestId() + " was rejected by the server: " + reason);
+            Log.info("⚠️ Sale " + queued.requestId() + " was rejected by the server: " + reason);
         } catch (IOException e) {
-            System.out.println("⚠️ Could not park rejected sale " + queued.requestId() + ": " + e.getMessage());
+            Log.info("⚠️ Could not park rejected sale " + queued.requestId() + ": " + e.getMessage());
         }
     }
 

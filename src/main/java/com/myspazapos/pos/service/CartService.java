@@ -1,5 +1,7 @@
 package com.myspazapos.pos.service;
 
+import com.myspazapos.pos.util.Log;
+
 import com.myspazapos.pos.util.ApiClient;
 import com.myspazapos.pos.util.ApiHttpException;
 import com.myspazapos.pos.model.ModelCartItem;
@@ -208,7 +210,7 @@ public boolean checkout(String paymentMethod, int ownerId) {
     } catch (IOException e) {
         // The server could not be reached at all. The customer is standing here and the sale is
         // real, so keep it on disk; it syncs later under the same idempotency key.
-        System.out.println("Offline checkout: " + e.getMessage());
+        Log.info("Offline checkout: " + e.getMessage());
         return acceptOffline(order, items, "No connection - sale saved and will sync automatically.");
     }
 }
@@ -224,7 +226,7 @@ private boolean acceptOffline(SaleOrderDTO order, List<SaleItemDTO> items, Strin
         Notifications.getInstance().show(Notifications.Type.WARNING, message);
         return true;
     } catch (Exception e) {
-        System.out.println("Could not queue the offline sale: " + e.getMessage());
+        Log.info("Could not queue the offline sale: " + e.getMessage());
         Notifications.getInstance().show(Notifications.Type.ERROR,
             "Checkout failed and the sale could not be saved: " + e.getMessage());
         return false;

@@ -66,7 +66,7 @@ public class ReceiptPrinter {
      */
     public void printToThermalPrinter() {
         if (items == null || items.isEmpty()) {
-            System.err.println("No items to print.");
+            Log.warn("No items to print.");
             return;
         }
 
@@ -85,12 +85,12 @@ public class ReceiptPrinter {
                 }
             }
             if (thermalPrinter == null) {
-                System.err.println("No thermal printer found. Using default.");
+                Log.warn("No thermal printer found. Using default.");
                 thermalPrinter = PrintServiceLookup.lookupDefaultPrintService();
             }
 
             if (thermalPrinter == null) {
-                System.err.println("No printer available.");
+                Log.warn("No printer available.");
                 return;
             }
 
@@ -104,11 +104,11 @@ public class ReceiptPrinter {
             attributes.add(new Copies(1));
 
             job.print(doc, attributes);
-            System.out.println("Receipt sent to " + thermalPrinter.getName());
+            Log.info("Receipt sent to " + thermalPrinter.getName());
 
         } catch (Exception e) {
-            e.printStackTrace();
-            System.err.println("Failed to print: " + e.getMessage());
+            Log.error("Unexpected failure", e);
+            Log.warn("Failed to print: " + e.getMessage());
         }
     }
 

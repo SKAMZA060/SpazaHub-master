@@ -1,5 +1,7 @@
 package com.myspazapos.pos.app;
 
+import com.myspazapos.pos.util.Log;
+
 import com.myspazapos.pos.util.Animation;
 import com.myspazapos.pos.util.AppIcon;
 import com.myspazapos.pos.util.Brand;
@@ -273,7 +275,7 @@ public class InfoPanel extends javax.swing.JPanel {
         try {
             LicenseManager.clearLicense();
         } catch (Exception e) {
-            System.out.println("⚠️ Could not clear the licence file: " + e.getMessage());
+            Log.info("⚠️ Could not clear the licence file: " + e.getMessage());
         }
         Window window = SwingUtilities.getWindowAncestor(this);
         if (window instanceof JFrame frame) {

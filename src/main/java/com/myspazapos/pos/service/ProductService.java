@@ -1,5 +1,7 @@
 package com.myspazapos.pos.service;
 
+import com.myspazapos.pos.util.Log;
+
 import com.myspazapos.pos.util.ApiClient;
 import com.myspazapos.pos.util.ProductCache;
 import com.myspazapos.pos.model.ModelProduct;
@@ -60,7 +62,7 @@ private void loadProducts() {
     try {
         // Check if we have a token
         if (apiClient.getToken() == null || apiClient.getToken().isEmpty()) {
-            System.out.println("No API token available. Using empty product cache.");
+            Log.info("No API token available. Using empty product cache.");
             useApi = false;
             return;
         }
@@ -68,7 +70,7 @@ private void loadProducts() {
         List<ProductDTO> productDTOs = apiClient.getList("/products", ProductDTO.class);
         
         if (productDTOs == null || productDTOs.isEmpty()) {
-            System.out.println("No products returned from API.");
+            Log.info("No products returned from API.");
             cachedProducts = new ArrayList<>();
             // The server is authoritative; an empty shop is genuinely empty.
             ProductCache.save(cachedProducts);
@@ -80,11 +82,11 @@ private void loadProducts() {
             cachedProducts.add(convertToModel(dto));
         }
         ProductCache.save(cachedProducts);
-        System.out.println("Loaded " + cachedProducts.size() + " products from API.");
+        Log.info("Loaded " + cachedProducts.size() + " products from API.");
         useApi = true;
         
     } catch (IOException e) {
-        System.out.println("Could not load products from API: " + e.getMessage());
+        Log.info("Could not load products from API: " + e.getMessage());
         useApi = false;
         // Keep the last catalogue we loaded. Emptying it on a dropped connection left the till
         // unable to recognise a single barcode, and the 30s refresh timer meant one blip took the
@@ -93,7 +95,7 @@ private void loadProducts() {
             Notifications.getInstance().show(Notifications.Type.WARNING,
                 "Could not load products. Please check your connection.");
         } else {
-            System.out.println("Keeping " + cachedProducts.size() + " cached products.");
+            Log.info("Keeping " + cachedProducts.size() + " cached products.");
         }
     }
 }
@@ -115,15 +117,15 @@ private void loadProducts() {
 
         // Get product by barcode (from cache)
   public ModelProduct getProductbyBacrode(String barcode) throws SQLException {
-    System.out.println("🔎 Searching for barcode: " + barcode);
+    Log.info("🔎 Searching for barcode: " + barcode);
     for (ModelProduct product : cachedProducts) {
-        System.out.println("   Checking: " + product.getBarcode());
+        Log.info("   Checking: " + product.getBarcode());
         if (product.getBarcode() != null && product.getBarcode().equals(barcode)) {
-            System.out.println("✅ Found match: " + product.getProductName());
+            Log.info("✅ Found match: " + product.getProductName());
             return product;
         }
     }
-    System.out.println("❌ No match found in cache.");
+    Log.info("❌ No match found in cache.");
     return null;
 }
 
@@ -203,7 +205,7 @@ private void loadProducts() {
     // Log barcode scan (optional - can be removed)
     public void logBarcodeScan(String barcode, int userId, String action) {
         // This can be removed or implemented as an API call if needed
-        System.out.println("Barcode scan: " + barcode + " by user " + userId + " action: " + action);
+        Log.info("Barcode scan: " + barcode + " by user " + userId + " action: " + action);
     }
 
     // Refresh products from API
