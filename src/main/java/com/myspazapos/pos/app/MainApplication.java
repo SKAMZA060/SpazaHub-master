@@ -638,6 +638,61 @@ public class MainApplication extends JPanel {
                                 "Payment " + reason
                                         + ". The sale is recorded - reverse it or take payment again.");
                     }
+
+                    /**
+                     * The cashier confirmed an unsigned code by eye.
+                     *
+                     * <p>The receipt says so. A slip that looks identical to a gateway-verified one
+                     * would hide exactly the thing the owner needs to know when the day's takings
+                     * do not reconcile.
+                     */
+                    @Override
+                    public void onConfirmedByHand(String confirmedProvider, String reason) {
+                        printReceipt(confirmedProvider, 0, items, subtotal, vat, total,
+                                intent.qrPayload);
+                        Notifications.getInstance().show(Notifications.Type.SUCCESS,
+                                "Sale completed - confirmed by hand. Checked: " + reason);
+                        updateCartDisplay();
+                    }
+
+                    /**
+                     * The code lapsed before it was scanned.
+                     *
+                     * <p>Asks the server for a fresh code for the SAME recorded sale rather than
+                     * starting a new checkout - the sale already exists, and a second one would
+                     * charge the customer for one basket twice.
+                     */
+                    @Override
+                    public boolean onExpired() {
+                        String requestId = cartService.getLastRequestId();
+                        if (requestId == null) {
+                            return false;
+                        }
+                        new SwingWorker<PaymentGatewayService.Intent, Void>() {
+                            @Override
+                            protected PaymentGatewayService.Intent doInBackground() throws Exception {
+                                return new PaymentGatewayService()
+                                        .createIntent(requestId, provider);
+                            }
+
+                            @Override
+                            protected void done() {
+                                try {
+                                    PaymentGatewayService.Intent fresh = get();
+                                    if (fresh != null && fresh.qrPayload != null) {
+                                        showQr(provider, fresh, items, subtotal, vat, total);
+                                        return;
+                                    }
+                                } catch (Exception e) {
+                                    // Falls through to the warning below.
+                                }
+                                Notifications.getInstance().show(Notifications.Type.WARNING,
+                                        "Could not start a new payment code. The sale is recorded - "
+                                                + "reverse it or take payment again.");
+                            }
+                        }.execute();
+                        return true;
+                    }
                 });
         dialog.setVisible(true);
     }

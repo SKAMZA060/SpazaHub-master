@@ -17,6 +17,8 @@ import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
+import javax.swing.JTextField;
 import javax.swing.JPanel;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
@@ -55,6 +57,27 @@ public class QrPaymentDialog extends JDialog {
 
         /** No money moved: expired, failed, or dismissed by the operator. */
         void onNotPaid(String reason);
+
+        /**
+         * An unsigned code was confirmed by hand, with the reason the cashier typed.
+         *
+         * <p>Separate from {@link #onPaid} because the two are not the same event: one is the
+         * gateway vouching for a payment, the other is a person stating they looked. The sale ends
+         * up paid either way, but only one of those is worth trusting twice.
+         */
+        default void onConfirmedByHand(String provider, String reason) {
+            onPaid(provider);
+        }
+
+        /**
+         * The code expired before it was scanned.
+         *
+         * <p>Return true when the caller has opened a fresh payment, so this dialog stays closed
+         * instead of reporting a failure for a sale that is still in progress.
+         */
+        default boolean onExpired() {
+            return false;
+        }
     }
 
     private final PaymentGatewayService payments = new PaymentGatewayService();
@@ -73,6 +96,19 @@ public class QrPaymentDialog extends JDialog {
     private final JLabel statusLabel = new JLabel("Waiting for payment…", SwingConstants.CENTER);
     private JButton printSlipButton;
     private Timer pollTimer;
+
+    /**
+     * True when the gateway never signed this code.
+     *
+     * <p>Everything about the flow changes: nothing will confirm itself, so the dialog must not
+     * pretend to wait for a callback, and the sale can only be closed by the cashier saying so.
+     */
+    private volatile boolean unsigned;
+    /** Set once the expiry timer has fired, so a late tap cannot confirm a dead code. */
+    private volatile boolean expired;
+    private JLabel unsignedBanner;
+    private JButton confirmButton;
+    private Timer expiryTimer;
 
     /**
      * @param intentId the intent the server is holding open
@@ -137,16 +173,40 @@ public class QrPaymentDialog extends JDialog {
         cancel.addActionListener(e -> finishNotPaid("cancelled by the operator"));
         this.printSlipButton = printSlip;
 
+        // Shown only for an unsigned code. It states the limitation rather than hiding it, because
+        // the cashier is the verification step and cannot perform it without knowing that.
+        unsignedBanner = new JLabel(
+                "<html><div style='width:290px;text-align:center;'>"
+                        + "<b>Unsigned QR mode</b><br/>"
+                        + "This code was not signed by the gateway. The amount is not locked and "
+                        + "nothing will confirm it automatically.<br/>"
+                        + "Check that the customer's SnapScan screen shows the exact amount, "
+                        + "then confirm below."
+                        + "</div></html>", SwingConstants.CENTER);
+        unsignedBanner.setForeground(new Color(0xC0, 0x7A, 0x0A));
+        unsignedBanner.setVisible(false);
+
+        confirmButton = new JButton("Confirm receipt matches");
+        confirmButton.setFocusPainted(false);
+        confirmButton.setVisible(false);
+        confirmButton.addActionListener(e -> confirmByHand());
+
         JPanel centre = new JPanel();
         centre.setOpaque(false);
         centre.setLayout(new BoxLayout(centre, BoxLayout.Y_AXIS));
         qrLabel.setAlignmentX(CENTER_ALIGNMENT);
         statusLabel.setAlignmentX(CENTER_ALIGNMENT);
+        unsignedBanner.setAlignmentX(CENTER_ALIGNMENT);
+        confirmButton.setAlignmentX(CENTER_ALIGNMENT);
         printSlip.setAlignmentX(CENTER_ALIGNMENT);
         cancel.setAlignmentX(CENTER_ALIGNMENT);
         centre.add(qrLabel);
         centre.add(Box.createVerticalStrut(12));
         centre.add(statusLabel);
+        centre.add(Box.createVerticalStrut(10));
+        centre.add(unsignedBanner);
+        centre.add(Box.createVerticalStrut(8));
+        centre.add(confirmButton);
         centre.add(Box.createVerticalStrut(16));
         centre.add(printSlip);
         centre.add(Box.createVerticalStrut(8));
@@ -172,12 +232,165 @@ public class QrPaymentDialog extends JDialog {
                     if (printSlipButton != null) {
                         printSlipButton.setEnabled(true);
                     }
-                    startPolling();
+                    applyMode(intent);
+                    startExpiryWatch(intent);
                 });
             } catch (Exception e) {
                 LOG.log(Level.WARNING, "Could not load payment intent " + intentId, e);
                 SwingUtilities.invokeLater(
                         () -> finishNotPaid("could not reach the payment server"));
+            }
+        });
+    }
+
+    /**
+     * Sets the dialog up for a signed or an unsigned code.
+     *
+     * <p>The difference is not cosmetic. A signed code confirms itself, so the dialog waits for the
+     * gateway. An unsigned one never will, so waiting would leave the cashier staring at a dialog
+     * that can only ever time out - and the sale would be marked unpaid even though the customer
+     * had paid.
+     */
+    private void applyMode(PaymentGatewayService.Intent intent) {
+        unsigned = !intent.qrSigned;
+        if (!unsigned) {
+            startPolling();
+            return;
+        }
+        unsignedBanner.setVisible(true);
+        confirmButton.setVisible(true);
+        statusLabel.setText("Waiting for the customer to pay");
+        statusLabel.setForeground(new Color(0xC0, 0x7A, 0x0A));
+        pack();
+    }
+
+    /**
+     * Watches for the code going stale, because nothing else will.
+     *
+     * <p>Polling a signed intent stops when it expires and the operator is told. An unsigned intent
+     * is not polled, so without this the customer could pay a code that had already lapsed and the
+     * cashier would have no idea the two no longer belonged together.
+     */
+    private void startExpiryWatch(PaymentGatewayService.Intent intent) {
+        java.time.LocalDateTime deadline = parseExpiry(intent.expiresAt);
+        if (deadline == null) {
+            return;
+        }
+        long delayMs = java.time.Duration.between(java.time.LocalDateTime.now(), deadline).toMillis();
+        if (delayMs <= 0) {
+            markExpired();
+            return;
+        }
+        expiryTimer = new Timer((int) Math.min(Integer.MAX_VALUE, delayMs), e -> markExpired());
+        expiryTimer.setRepeats(false);
+        expiryTimer.start();
+    }
+
+    private static java.time.LocalDateTime parseExpiry(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        try {
+            return java.time.LocalDateTime.parse(value);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private void markExpired() {
+        if (settled.get() || expired) {
+            return;
+        }
+        expired = true;
+        stopPolling();
+        if (confirmButton != null) {
+            // A lapsed code must not be confirmable: the customer may have paid a different one.
+            confirmButton.setEnabled(false);
+        }
+        statusLabel.setText("This code expired");
+        statusLabel.setForeground(new Color(0xD0, 0x3A, 0x3A));
+        if (unsignedBanner != null) {
+            unsignedBanner.setText("<html><div style='width:290px;text-align:center;'>"
+                    + "The payment code has expired. Check the customer's screen before taking "
+                    + "payment again - do not confirm a sale against an expired code."
+                    + "</div></html>");
+        }
+        int choice = JOptionPane.showOptionDialog(this,
+                "This payment code has expired.\n\n"
+                        + "Check the customer's SnapScan screen. If they have already paid, do not "
+                        + "take the payment again - record it as paid instead.",
+                "Code expired",
+                JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE, null,
+                new Object[]{"Start a new code", "Check the customer"}, "Start a new code");
+        if (choice == 0 && listener != null && listener.onExpired()) {
+            // The caller has opened a fresh payment for the same sale; this dialog is done.
+            settled.set(true);
+            dispose();
+            return;
+        }
+        finishNotPaid("expired before it was paid");
+    }
+
+    /**
+     * The cashier says the customer's screen matched.
+     *
+     * <p>Requires a typed reason. That is not friction for its own sake: the reason, the person and
+     * the time are the only evidence that this sale was checked, and they are what an owner reads
+     * when the day's takings do not add up.
+     */
+    private void confirmByHand() {
+        if (expired || settled.get()) {
+            return;
+        }
+        JTextField reasonField = new JTextField();
+        JPanel prompt = new JPanel(new BorderLayout(0, 6));
+        prompt.add(new JLabel("<html>What did you check? For example "
+                + "<i>\"R25.99 on customer phone\"</i></html>"), BorderLayout.NORTH);
+        prompt.add(reasonField, BorderLayout.CENTER);
+
+        int choice = JOptionPane.showConfirmDialog(this, prompt,
+                "Confirm receipt matches", JOptionPane.OK_CANCEL_OPTION,
+                JOptionPane.QUESTION_MESSAGE);
+        if (choice != JOptionPane.OK_OPTION) {
+            return;
+        }
+        String reason = reasonField.getText() == null ? "" : reasonField.getText().trim();
+        if (reason.length() < 4) {
+            JOptionPane.showMessageDialog(this,
+                    "Type a short note about what you checked. It is stored with the sale.",
+                    "A note is required", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        confirmButton.setEnabled(false);
+        statusLabel.setText("Recording the payment…");
+        executor.execute(() -> {
+            try {
+                PaymentGatewayService.Intent confirmed = payments.confirmManually(intentId, reason);
+                SwingUtilities.invokeLater(() -> {
+                    if (confirmed == null || !confirmed.isPaid()) {
+                        statusLabel.setText("Could not record the payment");
+                        confirmButton.setEnabled(true);
+                        return;
+                    }
+                    settled.set(true);
+                    stopPolling();
+                    statusLabel.setText("Payment recorded");
+                    if (listener != null) {
+                        listener.onConfirmedByHand(provider, reason);
+                    }
+                    dispose();
+                });
+            } catch (Exception e) {
+                LOG.log(Level.WARNING, "Could not confirm intent " + intentId + " by hand", e);
+                SwingUtilities.invokeLater(() -> {
+                    statusLabel.setText("Could not record the payment");
+                    confirmButton.setEnabled(true);
+                    JOptionPane.showMessageDialog(this,
+                            "The payment was not recorded: " + e.getMessage()
+                                    + "\n\nOnly the shop owner can confirm a payment.",
+                            "Not recorded", JOptionPane.ERROR_MESSAGE);
+                });
             }
         });
     }
@@ -253,6 +466,9 @@ public class QrPaymentDialog extends JDialog {
     private void stopPolling() {
         if (pollTimer != null) {
             pollTimer.stop();
+        }
+        if (expiryTimer != null) {
+            expiryTimer.stop();
         }
     }
 

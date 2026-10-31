@@ -115,6 +115,20 @@ public class PaymentGatewayService {
         public String expiresAt;
         public String failureReason;
 
+        /**
+         * Whether the gateway signed this payment's code.
+         *
+         * <p>False means the code was built from a SnapCode alone: the amount is carried but
+         * nothing vouches for it and no callback will arrive. Defaults to true so an older server
+         * that never sends the field is treated as signed, which is what it would have been.
+         */
+        public boolean qrSigned = true;
+
+        /** True when the cashier has to check the customer's phone before this can be settled. */
+        public boolean requiresManualConfirmation() {
+            return !qrSigned && !isTerminal();
+        }
+
         public boolean isPaid() {
             return "PAID".equals(status);
         }
@@ -124,6 +138,18 @@ public class PaymentGatewayService {
             return isPaid() || "FAILED".equals(status)
                     || "EXPIRED".equals(status) || "CANCELLED".equals(status);
         }
+    }
+
+    /**
+     * Records that a human checked the payment at the gateway and it went through.
+     *
+     * <p>Owner-only on the server: reversing or confirming money is not a cashier's decision. The
+     * reason is required and stored, because "I checked" is a claim that has to outlive the shift.
+     */
+    public Intent confirmManually(long intentId, String reason) throws IOException {
+        com.google.gson.JsonObject body = new com.google.gson.JsonObject();
+        body.addProperty("reason", reason);
+        return api.post("/payments/intents/" + intentId + "/confirm-manual", body, Intent.class);
     }
 
     /** Convenience for callers that only need to know whether a gateway is chargeable. */
