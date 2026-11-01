@@ -26,9 +26,11 @@ public class ApiClient {
     private final OkHttpClient client;
     private final Gson gson;
     private String baseUrl = loadBaseUrl();
-    /** Explicit opt-in for plain-HTTP loopback development; never set in a shipped build. */
-    private static final boolean ALLOW_INSECURE_LOCAL =
-            Boolean.getBoolean("spazahub.allowInsecure");
+    /** Explicit opt-in for plain-HTTP development; never set in a shipped build. */
+    private static final boolean ALLOW_INSECURE = Boolean.getBoolean("spazahub.allowInsecure");
+
+    private static final java.util.concurrent.atomic.AtomicBoolean INSECURE_WARNED =
+            new java.util.concurrent.atomic.AtomicBoolean(false);
 
     private String token;
     /** Licence key the terminal was activated with; used to re-issue an expired token. */
@@ -91,8 +93,14 @@ private ApiClient() {
      * Over plain HTTP any of that is readable by anything sharing the network - which in a shop is
      * usually a customer's phone on the same Wi-Fi.
      *
-     * <p>Local development is the one legitimate exception, and it has to be asked for explicitly
-     * with {@code -Dspazahub.allowInsecure=true} so it cannot happen by accident in a shipped build.
+     * <p>Development is the one legitimate exception, and it has to be asked for. The previous rule
+     * only allowed loopback, which broke the normal way this is developed: the till on a laptop,
+     * the Hub on another machine at a 192.168.x address. A private network address is now accepted
+     * too, but only with the opt-in, and never a public host over plain HTTP.
+     *
+     * <p>The opt-in is read from {@code -Dspazahub.allowInsecure=true}, {@code allow.insecure=true}
+     * in config.properties, or {@code SPAZAHUB_ALLOW_INSECURE=true}. It is logged loudly whenever it
+     * takes effect, because a shipped till running with it would be a silent downgrade.
      */
     private static void requireSecure(String url) {
         if (url == null) {
@@ -102,19 +110,90 @@ private ApiClient() {
         if (lower.startsWith("https://")) {
             return;
         }
-        if (ALLOW_INSECURE_LOCAL && isLoopback(lower)) {
+        if (insecureAllowed() && isPrivateAddress(lower)) {
+            warnOnceAboutInsecure();
             return;
+        }
+        if (insecureAllowed()) {
+            throw new IllegalStateException(
+                    "Refusing to send shop data over plain HTTP to a public address: " + url
+                            + ". Use an https:// server URL, or point the till at a local or private "
+                            + "network address while developing.");
         }
         throw new IllegalStateException(
                 "Refusing to send shop data over an unencrypted connection: " + url
-                        + ". Use an https:// server URL. For local development only, start the till "
-                        + "with -Dspazahub.allowInsecure=true and point it at a loopback address.");
+                        + ". Use an https:// server URL. While developing against a local or LAN "
+                        + "server, set allow.insecure=true in " + AppConfig.file()
+                        + " (or start with -Dspazahub.allowInsecure=true).");
     }
 
-    /** True for the addresses a developer machine can legitimately use over plain HTTP. */
-    private static boolean isLoopback(String url) {
-        return url.startsWith("http://localhost") || url.startsWith("http://127.0.0.1")
-                || url.startsWith("http://[::1]") || url.startsWith("http://10.0.2.2");
+    /** True when the operator has explicitly said plain HTTP is acceptable on this machine. */
+    private static boolean insecureAllowed() {
+        return ALLOW_INSECURE
+                || Boolean.getBoolean("spazahub.allowInsecure")
+                || AppConfig.getBool("allow.insecure", false)
+                || "true".equalsIgnoreCase(System.getenv("SPAZAHUB_ALLOW_INSECURE"));
+    }
+
+    /**
+     * True for addresses that only exist on the machine or its own network.
+     *
+     * <p>Loopback, the emulator host alias, the private IPv4 ranges, single-label hostnames such as
+     * {@code devbox}, and the mDNS {@code .local} suffix. Anything else is reachable from the
+     * internet and must be TLS.
+     */
+    private static boolean isPrivateAddress(String url) {
+        String host = url.replaceFirst("^https?://", "");
+        int slash = host.indexOf('/');
+        if (slash >= 0) {
+            host = host.substring(0, slash);
+        }
+        int at = host.indexOf('@');
+        if (at >= 0) {
+            host = host.substring(at + 1);
+        }
+        int colon = host.lastIndexOf(':');
+        if (colon > 0 && host.indexOf(']') < colon) {
+            host = host.substring(0, colon);
+        }
+        host = host.replace("[", "").replace("]", "");
+
+        if (host.equals("localhost") || host.equals("::1") || host.equals("0.0.0.0")) {
+            return true;
+        }
+        if (host.startsWith("127.") || host.equals("10.0.2.2")) {
+            return true;
+        }
+        if (host.endsWith(".local") || host.endsWith(".localhost")) {
+            return true;
+        }
+        if (!host.contains(".")) {
+            // A bare machine name, e.g. "devbox" or "till-server" on the office LAN.
+            return true;
+        }
+        if (host.startsWith("10.") || host.startsWith("192.168.")) {
+            return true;
+        }
+        // 172.16.0.0 - 172.31.255.255
+        if (host.startsWith("172.")) {
+            String[] parts = host.split("\\.");
+            if (parts.length == 4) {
+                try {
+                    int second = Integer.parseInt(parts[1]);
+                    return second >= 16 && second <= 31;
+                } catch (NumberFormatException ignored) {
+                    return false;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static void warnOnceAboutInsecure() {
+        if (INSECURE_WARNED.compareAndSet(false, true)) {
+            Log.warn("Plain HTTP is allowed on this machine (allow.insecure is set). Shop data and "
+                    + "the session token are not encrypted - use this for development only.");
+        }
     }
 
     // ==================== AUTHENTICATION ====================
@@ -366,21 +445,15 @@ private static String loadBaseUrl() {
         return normalizeUrl(url);
     }
 
-    // 
-    Path userConfig = Paths.get(System.getProperty("user.home"), ".spazahub", "config.properties");
-    if (Files.exists(userConfig)) {
-        try (InputStream is = Files.newInputStream(userConfig)) {
-            Properties props = new Properties();
-            props.load(is);
-            String serverUrl = props.getProperty("server.url");
-            if (serverUrl != null && !serverUrl.isEmpty()) {
-                Log.info("🌐 Using server URL from user config: " + serverUrl);
-                return normalizeUrl(serverUrl);
-            }
-        } catch (IOException ignored) {}
+    // The settings screen writes here, so a change takes effect on the next start without editing
+    // a file by hand.
+    String fromUserConfig = AppConfig.get("server.url", null);
+    if (fromUserConfig != null) {
+        Log.info("🌐 Using server URL from " + AppConfig.file().getFileName() + ": " + fromUserConfig);
+        return normalizeUrl(fromUserConfig);
     }
 
-    //local config (./config.properties)
+    // A config.properties beside the working directory, for a portable install.
     Path localConfig = Paths.get("config.properties");
     if (Files.exists(localConfig)) {
         try (InputStream is = Files.newInputStream(localConfig)) {
@@ -388,29 +461,17 @@ private static String loadBaseUrl() {
             props.load(is);
             String serverUrl = props.getProperty("server.url");
             if (serverUrl != null && !serverUrl.isEmpty()) {
-                Log.info("🌐 Using server URL from local config: " + serverUrl);
+                Log.info("🌐 Using server URL from bundled config: " + serverUrl);
                 return normalizeUrl(serverUrl);
             }
-        } catch (IOException ignored) {}
-    }
-
-    //  Fallback to bundled config (inside the JAR)
-    try (InputStream is = ApiClient.class.getResourceAsStream("/config/config.properties")) {
-        if (is != null) {
-            Properties props = new Properties();
-            props.load(is);
-            String serverUrl = props.getProperty("server.url");
-            if (serverUrl != null && !serverUrl.isEmpty()) {
-                Log.info("🌐 Using server URL from bundled config: " + serverUrl);
-                return serverUrl;
-            }
+        } catch (IOException ignored) {
+            // A malformed bundled config is not fatal; the next source is tried.
         }
-    } catch (IOException ignored) {}
+    }
 
     // No silent localhost fallback: a build that ships without a configured server should stop
     // with an explanation instead of quietly sending a shop's sales to a machine that is not there.
     Log.info("❌ No server URL configured.");
     return null;
 }
-
 }

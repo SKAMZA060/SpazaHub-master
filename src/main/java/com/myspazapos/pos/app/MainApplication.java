@@ -14,8 +14,14 @@ import com.myspazapos.pos.service.TerminalHeartbeatService;
 import com.myspazapos.pos.util.LicenseManager;
 import com.myspazapos.pos.util.ShopProfile;
 import com.myspazapos.pos.util.ApiClient;
+import com.myspazapos.pos.util.PinManager;
+import com.myspazapos.pos.util.SaleQueue;
+import com.myspazapos.pos.util.UpdateService;
+import com.myspazapos.pos.ui.settings.SettingsDialog;
 import com.myspazapos.pos.ui.component.ItemQuantity;
 import com.myspazapos.pos.util.ReceiptPrinter;
+import javax.swing.JPasswordField;
+import java.util.Optional;
 import java.awt.Color;
 import java.awt.Window;
 import java.awt.Component;
@@ -148,6 +154,141 @@ public class MainApplication extends JPanel {
 
         if (header1 != null) {
             header1.setOnCloseTill(this::closeTill);
+            header1.setOnOpenSettings(this::openSettings);
+
+            // A verified download waits here, and is offered in the header rather than interrupting
+            // whatever the cashier is doing.
+            new UpdateService().staged().ifPresent(staged ->
+                    header1.setUpdateReady("Update " + staged.info().version() + " ready",
+                            this::offerStagedUpdate));
+        }
+
+        startUpdateCheck();
+    }
+
+    /**
+     * Opens Settings, asking for the manager PIN first when one is set.
+     *
+     * <p>The PIN is what separates "a cashier is signed in" from "the owner is standing here". Without
+     * it, anyone behind the counter can re-point the server or change the receipt printer.
+     */
+    private void openSettings() {
+        if (PinManager.isSet() && !askForPin()) {
+            return;
+        }
+        java.awt.Window window = javax.swing.SwingUtilities.getWindowAncestor(this);
+        new SettingsDialog(window, ShopProfile.shopName(), ShopProfile.ownerName(),
+                terminalId()).setVisible(true);
+    }
+
+    /** @return true when the PIN entered matches, after up to three attempts */
+    private boolean askForPin() {
+        JPasswordField field = new JPasswordField(10);
+        field.setFont(Brand.body());
+
+        for (int attempt = 1; attempt <= 3; attempt++) {
+            Object[] message = {"Enter the manager PIN", field};
+            int choice = JOptionPane.showConfirmDialog(this, message, "Manager PIN",
+                    JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+            if (choice != JOptionPane.OK_OPTION) {
+                return false;
+            }
+            if (PinManager.verify(new String(field.getPassword()))) {
+                return true;
+            }
+            field.setText("");
+            if (attempt < 3) {
+                JOptionPane.showMessageDialog(this, "That PIN is not correct. Try again.",
+                        "Manager PIN", JOptionPane.WARNING_MESSAGE);
+            }
+        }
+        Log.warn("Three failed manager PIN attempts");
+        return false;
+    }
+
+    /**
+     * Checks for an update in the background, without touching the UI thread.
+     *
+     * <p>Runs once at start. Failure is silent by design: a shop with no internet must be able to
+     * trade, and an update check that pops up an error is an update check that gets in the way.
+     */
+    private void startUpdateCheck() {
+        if (!UpdateService.autoDownloadEnabled()) {
+            return;
+        }
+        Thread checker = new Thread(() -> {
+            UpdateService updates = new UpdateService();
+            updates.check().ifPresent(info -> {
+                updates.download(info).ifPresent(jar -> SwingUtilities.invokeLater(() -> {
+                    if (header1 != null) {
+                        header1.setUpdateReady("Update " + info.version() + " ready",
+                                this::offerStagedUpdate);
+                    }
+                }));
+            });
+        }, "update-check");
+        checker.setDaemon(true);
+        checker.start();
+    }
+
+    /**
+     * Offers to install a staged update.
+     *
+     * <p>Installing restarts the till, so it is never done silently mid-shift. With
+     * {@code update.autoInstall} the operator has already said "do it when I close", and it still
+     * waits for that close. Anyone else is asked, and told what will happen.
+     */
+    private void offerStagedUpdate() {
+        Optional<UpdateService.Staged> staged = new UpdateService().staged();
+        if (staged.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "There is no update waiting.",
+                    "Updates", JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        UpdateService.Staged update = staged.get();
+        int pending = SaleQueue.count();
+
+        String message = "Version " + update.info().version() + " is downloaded and verified.\n\n"
+                + "Installing closes the till and reopens it on the new version.\n"
+                + (pending == 0
+                        ? "Nothing is waiting to sync, so it is safe right now."
+                        : pending + " sale(s) have not reached the server yet. Close the till "
+                                + "normally first - the update will install on the way out.");
+
+        int choice = JOptionPane.showConfirmDialog(this,
+                message + "\n\nInstall now?", "Update ready",
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE);
+        if (choice != JOptionPane.OK_OPTION) {
+            return;
+        }
+
+        if (pending > 0) {
+            JOptionPane.showMessageDialog(this,
+                    "The update will install when you close the till and everything has been sent.",
+                    "Update waiting", JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        if (!new UpdateService().installAndRestart()) {
+            JOptionPane.showMessageDialog(this,
+                    "The update could not be installed. The till is unchanged and can keep trading.",
+                    "Update failed", JOptionPane.WARNING_MESSAGE);
+        }
+    }
+
+    /**
+     * The per-install terminal id, shown in diagnostics so support can identify this till.
+     *
+     * <p>Read from the same file the heartbeat writes. Asking the heartbeat service would couple the
+     * settings screen to a network component for a value that is just a string on disk.
+     */
+    private String terminalId() {
+        try {
+            java.nio.file.Path file = java.nio.file.Paths.get(
+                    System.getProperty("user.home"), ".spazahub", "terminal-id");
+            return java.nio.file.Files.exists(file)
+                    ? java.nio.file.Files.readString(file).trim() : "(not yet assigned)";
+        } catch (Exception e) {
+            return "(unreadable)";
         }
     }
 

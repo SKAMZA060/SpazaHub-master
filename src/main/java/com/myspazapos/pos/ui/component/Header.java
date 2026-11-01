@@ -43,6 +43,12 @@ public class Header extends javax.swing.JPanel {
     /** What to do when the till is asked to close. Set by the application, which knows how. */
     private Runnable onCloseTill;
     private JButton closeTillButton;
+    /** Opens the settings screen. Hidden until the app wires it up. */
+    private JButton settingsButton;
+    /** Shown only when a verified update is waiting for the till to close. */
+    private JButton updateButton;
+    private Runnable onOpenSettings;
+    private Runnable onInstallUpdate;
 
     public Header() {
         build();
@@ -119,8 +125,77 @@ public class Header extends javax.swing.JPanel {
         });
         right.add(closeTillButton);
 
+        settingsButton = new JButton("Settings");
+        settingsButton.setFocusable(false);
+        settingsButton.setToolTipText("Printing, security, updates and diagnostics");
+        styleSecondary(settingsButton);
+        settingsButton.setVisible(false);
+        settingsButton.addActionListener(e -> {
+            if (onOpenSettings != null) {
+                onOpenSettings.run();
+            }
+        });
+        right.add(settingsButton);
+
+        updateButton = new JButton("Update ready");
+        updateButton.setFocusable(false);
+        updateButton.setToolTipText("A verified update will install when the till closes");
+        updateButton.setFont(Brand.font(Font.BOLD, 11));
+        updateButton.setForeground(Brand.ON_ACCENT);
+        updateButton.setBackground(Brand.LIME);
+        updateButton.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(Brand.PRIMARY, 1),
+                new javax.swing.border.EmptyBorder(7, 11, 7, 11)));
+        updateButton.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
+        updateButton.setVisible(false);
+        updateButton.addActionListener(e -> {
+            if (onInstallUpdate != null) {
+                onInstallUpdate.run();
+            }
+        });
+        right.add(updateButton);
+
         add(left, BorderLayout.WEST);
         add(right, BorderLayout.EAST);
+    }
+
+    private static void styleSecondary(JButton button) {
+        button.setFont(Brand.font(Font.PLAIN, 12));
+        button.setForeground(Brand.TEXT_MUTED);
+        button.setBackground(Brand.SURFACE);
+        button.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(Brand.BORDER, 1), new EmptyBorderish()));
+        button.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
+    }
+
+    /** Wires the Settings button. Passing null hides it. */
+    public void setOnOpenSettings(Runnable action) {
+        this.onOpenSettings = action;
+        if (settingsButton != null) {
+            settingsButton.setVisible(action != null);
+            revalidate();
+        }
+    }
+
+    /**
+     * Shows the update chip and wires what pressing it does.
+     *
+     * @param label e.g. "Update 1.1.0 ready", or null to hide the chip
+     */
+    public void setUpdateReady(String label, Runnable onInstall) {
+        this.onInstallUpdate = onInstall;
+        if (updateButton == null) {
+            return;
+        }
+        if (label == null || label.isBlank()) {
+            updateButton.setVisible(false);
+        } else {
+            updateButton.setText(label);
+            updateButton.setToolTipText("Installs when the till closes, after any waiting sales "
+                    + "have been sent. Click for details.");
+            updateButton.setVisible(true);
+        }
+        revalidate();
     }
 
     /** Padding kept in a named type so the border compound stays readable. */

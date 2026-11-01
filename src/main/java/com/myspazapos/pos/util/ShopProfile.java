@@ -106,4 +106,9 @@ public class ShopProfile {
     public static String phone() {
         return get("phone");
     }
+
+    /** The owner's name as the server last reported it, for screens that identify the till. */
+    public static String ownerName() {
+        return get("owner");
+    }
 }
