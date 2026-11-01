@@ -108,6 +108,11 @@ public class MainApplication extends JPanel {
                 try {
                     return new PaymentGatewayService().capabilities();
                 } catch (Exception e) {
+                    // Silently swallowing this is what made a broken configuration look like a shop
+                    // with no gateways: the button fell back to "Card payment" and nothing anywhere
+                    // said why. The reason goes to the log, where support can see it.
+                    Log.warn("Could not read payment capabilities, so the till will record payments "
+                            + "instead of charging them: " + e.getMessage());
                     return null;
                 }
             }
@@ -125,6 +130,10 @@ public class MainApplication extends JPanel {
                             PaymentGatewayService.displayName(caps.preferredProvider));
                 } else {
                     cart11.setCardButtonLabel("Card payment");
+                    // A shop that has configured a gateway but is showing the fallback needs to know
+                    // the difference between "we could not reach the server" and "nothing is set up".
+                    Log.warn("No gateway is usable on this till. If one is configured, check the "
+                            + "server address and that this shop's credentials are still valid.");
                 }
                 // Only offer SnapScan when the server says this shop can actually charge on it.
                 cart11.setSnapscanAvailable(

@@ -64,7 +64,7 @@ jpackage \
     --main-class "$MAIN_CLASS" \
     --icon installer/icons/myspazapos.png \
     --runtime-image "$RUNTIME" \
-    --java-options "-Dspazahub.server.url=$SERVER_URL" \
+    --java-options "-Dspazahub.server.default=$SERVER_URL" \
     --dest "$OUT/installer" \
     --linux-shortcut \
     --linux-menu-group "Office" \
@@ -84,7 +84,7 @@ jpackage \
     --main-class "$MAIN_CLASS" \
     --icon installer/icons/myspazapos.png \
     --runtime-image "$RUNTIME" \
-    --java-options "-Dspazahub.server.url=$SERVER_URL" \
+    --java-options "-Dspazahub.server.default=$SERVER_URL" \
     --dest "$OUT/app-image" \
     || die "jpackage failed (app-image)"
 

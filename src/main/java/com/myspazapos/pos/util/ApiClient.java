@@ -447,10 +447,22 @@ private static String loadBaseUrl() {
 
     // The settings screen writes here, so a change takes effect on the next start without editing
     // a file by hand.
+    // The user's own configuration outranks anything baked into a package. An installer that
+    // shipped with a production address baked in as a system property silently overrode this file,
+    // so a developer pointing it at a local server found themselves talking to production - and the
+    // payment buttons degraded to "Card payment" because that shop has no gateways there.
     String fromUserConfig = AppConfig.get("server.url", null);
     if (fromUserConfig != null) {
         Log.info("🌐 Using server URL from " + AppConfig.file().getFileName() + ": " + fromUserConfig);
         return normalizeUrl(fromUserConfig);
+    }
+
+    // Last resort: the address the package was built with. Named separately from the override so it
+    // can only ever be a default, never a decision.
+    String packaged = System.getProperty("spazahub.server.default");
+    if (packaged != null && !packaged.isBlank()) {
+        Log.info("🌐 Using the server URL this build shipped with: " + packaged);
+        return normalizeUrl(packaged);
     }
 
     // A config.properties beside the working directory, for a portable install.
