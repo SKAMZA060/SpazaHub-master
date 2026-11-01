@@ -25,7 +25,16 @@ public class MySpazaPos {
     public static void main(String args[]) {
         // The look and feel is installed by the theme manager below. Setting Nimbus first only
         // meant every screen was built twice and the FlatLaf palette never had a clean start.
+        // A misconfigured server address used to reach the shop as a Java stack trace, because the
+        // security guard threw during construction and nothing caught it. A stack trace tells a
+        // cashier nothing; the same information, phrased as an instruction, tells them what to fix.
+        Thread.setDefaultUncaughtExceptionHandler((thread, error) -> {
+            Log.error("Unhandled failure on " + thread.getName(), error);
+            javax.swing.SwingUtilities.invokeLater(() -> showStartupFailure(error));
+        });
+
         java.awt.EventQueue.invokeLater(() -> {
+            try {
             ModernFlatLafThemeManager themeManager = ModernFlatLafThemeManager.getInstance();
             themeManager.initializeTheme(ThemeType.BRAND);
 
@@ -146,6 +155,48 @@ public class MySpazaPos {
             } else {
                 showWindow.run();
             }
+            } catch (RuntimeException startupFailure) {
+                Log.error("The till could not start", startupFailure);
+                showStartupFailure(startupFailure);
+            }
         });
+    }
+
+    /**
+     * Explains a failed start in words the shop can act on.
+     *
+     * <p>Called for an exception during startup and for any uncaught failure afterwards. The details
+     * still go to the log, because support needs them; the person at the counter needs to know
+     * whether to call someone or change a setting.
+     */
+    public static void showStartupFailure(Throwable error) {
+        String message = error == null ? "" : String.valueOf(error.getMessage());
+        String advice;
+
+        if (message.contains("unencrypted connection")) {
+            advice = "This till is pointed at a server address it is not allowed to use.\n\n"
+                    + "Ask whoever set the till up to check the server address in "
+                    + System.getProperty("user.home") + "/.spazahub/config.properties\n\n"
+                    + "(Development only: allow.insecure=true permits plain HTTP on a local "
+                    + "network address.)";
+        } else if (message.contains("No server URL")) {
+            advice = "This till has not been told where its server is.\n\n"
+                    + "Set server.url in " + System.getProperty("user.home")
+                    + "/.spazahub/config.properties, or the SPAZAHUB_SERVER_URL environment "
+                    + "variable, then open MySpazaPOS again.";
+        } else {
+            advice = "MySpazaPOS could not start.\n\n"
+                    + "The details have been written to the log folder at "
+                    + System.getProperty("user.home") + "/.spazahub/logs - send the newest file to "
+                    + "support@myspazapos.co.za.";
+        }
+
+        try {
+            javax.swing.JOptionPane.showMessageDialog(null, advice,
+                    "MySpazaPOS cannot start", javax.swing.JOptionPane.ERROR_MESSAGE);
+        } catch (Exception dialogFailed) {
+            // A headless or broken display is not worth a second crash on the way out.
+            Log.error("Could not show the startup failure dialog", dialogFailed);
+        }
     }
 }
