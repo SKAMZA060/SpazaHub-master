@@ -21,6 +21,12 @@ cd "$ROOT"
 APP_NAME="MySpazaPOS"
 MAIN_CLASS="com.myspazapos.pos.MySpazaPos"
 VERSION="$(grep -m1 -oP '(?<=<version>)[^<]+' pom.xml)"
+
+# The endpoint the client talks to. Every desktop controller is mapped under /api/desktop
+# (DesktopAuthController adds /auth), so this is the base the ApiClient appends to.
+# Baked as a JVM system property, which an operator can still override at run time with
+# SPAZAHUB_SERVER_URL - the environment wins over this, by design.
+SERVER_URL="${SPAZAHUB_PACKAGE_SERVER_URL:-https://myspazapos.co.za/api/desktop}"
 JAR="target/${APP_NAME}-${VERSION}.jar"
 OUT="dist"
 
@@ -58,6 +64,7 @@ jpackage \
     --main-class "$MAIN_CLASS" \
     --icon installer/icons/myspazapos.png \
     --runtime-image "$RUNTIME" \
+    --java-options "-Dspazahub.server.url=$SERVER_URL" \
     --dest "$OUT/installer" \
     --linux-shortcut \
     --linux-menu-group "Office" \
@@ -77,17 +84,20 @@ jpackage \
     --main-class "$MAIN_CLASS" \
     --icon installer/icons/myspazapos.png \
     --runtime-image "$RUNTIME" \
+    --java-options "-Dspazahub.server.url=$SERVER_URL" \
     --dest "$OUT/app-image" \
     || die "jpackage failed (app-image)"
 
 say "Done"
 ls -1sh "$OUT/installer/"* "$OUT/app-image" | sed 's/^/  /'
-cat <<'NOTE'
+cat <<NOTE
 
 Install with:      sudo apt install ./dist/installer/*.deb
 Or run unpackaged: dist/app-image/MySpazaPOS/bin/MySpazaPOS
 
-The till reads its server address from ~/.spazahub/config.properties, the
-SPAZAHUB_SERVER_URL environment variable, or -Dspazahub.server.url. Set that
-before the first run, or the app will stop and say so rather than guessing.
+This build points at:  $SERVER_URL
+
+Override it per machine with the SPAZAHUB_SERVER_URL environment variable, which
+takes precedence over the baked value. The till also reads server.url from
+~/.spazahub/config.properties if neither is set.
 NOTE
