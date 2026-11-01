@@ -26,6 +26,10 @@ public class ApiClient {
     private final OkHttpClient client;
     private final Gson gson;
     private String baseUrl = loadBaseUrl();
+    /** Explicit opt-in for plain-HTTP loopback development; never set in a shipped build. */
+    private static final boolean ALLOW_INSECURE_LOCAL =
+            Boolean.getBoolean("spazahub.allowInsecure");
+
     private String token;
     /** Licence key the terminal was activated with; used to re-issue an expired token. */
     private String licenseKey;
@@ -80,6 +84,39 @@ private ApiClient() {
         this.baseUrl = baseUrl;
     }
 
+    /**
+     * Refuses to send a shop's data over an unencrypted connection.
+     *
+     * <p>Every request carries a bearer token, and the bodies include sales, stock and licence keys.
+     * Over plain HTTP any of that is readable by anything sharing the network - which in a shop is
+     * usually a customer's phone on the same Wi-Fi.
+     *
+     * <p>Local development is the one legitimate exception, and it has to be asked for explicitly
+     * with {@code -Dspazahub.allowInsecure=true} so it cannot happen by accident in a shipped build.
+     */
+    private static void requireSecure(String url) {
+        if (url == null) {
+            return;
+        }
+        String lower = url.toLowerCase(java.util.Locale.ROOT);
+        if (lower.startsWith("https://")) {
+            return;
+        }
+        if (ALLOW_INSECURE_LOCAL && isLoopback(lower)) {
+            return;
+        }
+        throw new IllegalStateException(
+                "Refusing to send shop data over an unencrypted connection: " + url
+                        + ". Use an https:// server URL. For local development only, start the till "
+                        + "with -Dspazahub.allowInsecure=true and point it at a loopback address.");
+    }
+
+    /** True for the addresses a developer machine can legitimately use over plain HTTP. */
+    private static boolean isLoopback(String url) {
+        return url.startsWith("http://localhost") || url.startsWith("http://127.0.0.1")
+                || url.startsWith("http://[::1]") || url.startsWith("http://10.0.2.2");
+    }
+
     // ==================== AUTHENTICATION ====================
 
     public String login(String email, String password) throws IOException {
@@ -88,8 +125,12 @@ private ApiClient() {
         payload.addProperty("password", password);
 
         RequestBody body = RequestBody.create(payload.toString(), MediaType.parse("application/json"));
+        String loginUrl = baseUrl + "/auth/login";
+        // The body here is an email and a password. Sending it over plain HTTP hands both to anyone
+        // listening, so the check is applied before the request is built, not after.
+        requireSecure(loginUrl);
         Request request = new Request.Builder()
-                .url(baseUrl + "/auth/login")
+                .url(loginUrl)
                 .post(body)
                 .build();
 
@@ -222,8 +263,10 @@ private ApiClient() {
                     "No server URL is configured. Set it in " + System.getProperty("user.home")
                             + "/.spazahub/config.properties, config.properties, or -Dspazahub.server.url.");
         }
+        String target = baseUrl + path;
+        requireSecure(target);
         Request.Builder builder = new Request.Builder()
-                .url(baseUrl + path)
+                .url(target)
                 // Without this the server cannot tell a fetch() from a page request, so it answers
                 // with an HTML redirect instead of the JSON error the till can actually read.
                 .header("Accept", "application/json")
@@ -274,8 +317,10 @@ private ApiClient() {
  */
 public String postRawPublic(String path, String jsonBody) throws IOException {
     RequestBody body = RequestBody.create(jsonBody, MediaType.parse("application/json"));
+    String target = baseUrl + path;
+    requireSecure(target);
     Request request = new Request.Builder()
-            .url(baseUrl + path)
+            .url(target)
             .post(body)
             .build();
     try (Response response = client.newCall(request).execute()) {

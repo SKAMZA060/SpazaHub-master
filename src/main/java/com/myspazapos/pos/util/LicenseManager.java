@@ -19,9 +19,14 @@ public class LicenseManager {
         // A missing token must stay blank: writing the string "null" made getApiToken() return a
         // non-empty value, so the app skipped onboarding and then failed every call with a 401.
         String safeToken = token == null ? "" : token.trim();
-        String content = key + "\n" + owner + "\n" + shop + "\n" + ownerId + "\n" 
-                       + email + "\n" + expiry + "\n" + active + "\n" + safeToken;
+        // The token is a bearer credential that can read a shop's sales and confirm payments, so it
+        // is encrypted before it reaches the disk. See SecretStore for why DPAPI is used on Windows.
+        String sealed = SecretStore.isEncrypted(safeToken)
+                ? safeToken : SecretStore.encrypt(safeToken);
+        String content = key + "\n" + owner + "\n" + shop + "\n" + ownerId + "\n"
+                       + email + "\n" + expiry + "\n" + active + "\n" + sealed;
         Files.writeString(PATH, content, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
+        SecretStore.restrictToOwner(PATH);
         Log.info("✅ License saved successfully!");
     }
 
@@ -38,6 +43,7 @@ public class LicenseManager {
             if (lines.length < 7) {
                 return;
             }
+            token = SecretStore.isEncrypted(token) ? token : SecretStore.encrypt(token);
             String[] updated = new String[8];
             System.arraycopy(lines, 0, updated, 0, Math.min(lines.length, 7));
             if (updated[6] == null) {
@@ -46,6 +52,7 @@ public class LicenseManager {
             updated[7] = token.trim();
             Files.writeString(PATH, String.join("\n", updated),
                     StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
+            SecretStore.restrictToOwner(PATH);
             Log.info("✅ API token refreshed and saved.");
         } catch (IOException e) {
             Log.warn("Could not persist the refreshed token: " + e.getMessage());
@@ -123,12 +130,25 @@ public class LicenseManager {
         }
     }
 
+    /**
+     * The cached API token, decrypted.
+     *
+     * <p>Returns null rather than an empty string when the stored token cannot be read, so callers
+     * that treat "a token is present" as "we are signed in" cannot be fooled by a corrupt or
+     * unreadable value. A till in that state signs in again instead of failing every request with a
+     * 401 it cannot explain.
+     */
     public static String getApiToken() {
         try {
             if (!isLicenseSaved()) return null;
             String[] lines = getSavedData();
             if (lines.length >= 8) {
-                return lines[7].trim();  // ✅ Index 7 = token
+                String stored = lines[7] == null ? "" : lines[7].trim();
+                if (stored.isEmpty()) {
+                    return null;
+                }
+                String plain = SecretStore.decrypt(stored);
+                return plain == null || plain.isEmpty() ? null : plain;
             }
             return null;
         } catch (IOException e) {
