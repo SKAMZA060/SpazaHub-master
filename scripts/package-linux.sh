@@ -7,7 +7,7 @@
 #   myspazapos_<version>_amd64.deb
 #
 # A Java runtime is bundled, so the shop PC does not need Java installed. Only the JDK that
-# runs this script needs jpackage (JDK 14+), which every JDK 21 install includes locally -
+# runs this script needs JDK 25 LTS, which includes jpackage and jlink locally -
 # nothing is downloaded.
 #
 # Usage: ./scripts/package-linux.sh [version]

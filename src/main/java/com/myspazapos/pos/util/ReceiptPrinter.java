@@ -30,6 +30,8 @@ public class ReceiptPrinter {
      * (cash, or a card taken outside the system).
      */
     private final String paymentLink;
+    /** Till-only code for clearing this recorded order; never a payment credential. */
+    private final String orderCode;
 
     private static final String BRAND_NAME = "MySpazaPOS";
     private static final String TAGLINE = "Simplify your hustle. Secure your bag.";
@@ -40,13 +42,22 @@ public class ReceiptPrinter {
                           List<ModelCartItem> items, BigDecimal subtotal,
                           BigDecimal vat, BigDecimal total, double change) {
         this(shopName, shopAddress, shopPhone, receiptNumber, paymentMethod,
-                items, subtotal, vat, total, change, null);
+                items, subtotal, vat, total, change, null, null);
     }
 
     public ReceiptPrinter(String shopName, String shopAddress, String shopPhone,
                           String receiptNumber, String paymentMethod,
                           List<ModelCartItem> items, BigDecimal subtotal,
                           BigDecimal vat, BigDecimal total, double change, String paymentLink) {
+        this(shopName, shopAddress, shopPhone, receiptNumber, paymentMethod, items,
+                subtotal, vat, total, change, paymentLink, null);
+    }
+
+    public ReceiptPrinter(String shopName, String shopAddress, String shopPhone,
+                          String receiptNumber, String paymentMethod,
+                          List<ModelCartItem> items, BigDecimal subtotal,
+                          BigDecimal vat, BigDecimal total, double change,
+                          String paymentLink, String orderCode) {
         this.shopName = shopName;
         this.shopAddress = shopAddress;
         this.shopPhone = shopPhone;
@@ -58,6 +69,7 @@ public class ReceiptPrinter {
         this.total = total;
         this.change = change;
         this.paymentLink = paymentLink;
+        this.orderCode = orderCode;
     }
 
     /**
@@ -222,6 +234,20 @@ public class ReceiptPrinter {
             EscPosQr.write(out, paymentLink.trim());
             out.write(0x0A);
             out.write(paymentLink.trim().getBytes("CP437"));
+            out.write(0x0A);
+            out.write(0x1B); out.write(0x61); out.write(0);
+        }
+
+        if (orderCode != null && !orderCode.isBlank()) {
+            out.write(0x0A);
+            out.write(0x1B); out.write(0x61); out.write(1);
+            out.write("Till order code - not a payment QR".getBytes("CP437"));
+            out.write(0x0A);
+            out.write("Scan at the till to clear this sale".getBytes("CP437"));
+            out.write(0x0A);
+            EscPosQr.write(out, orderCode.trim());
+            out.write(0x0A);
+            out.write(orderCode.trim().getBytes("CP437"));
             out.write(0x0A);
             out.write(0x1B); out.write(0x61); out.write(0);
         }

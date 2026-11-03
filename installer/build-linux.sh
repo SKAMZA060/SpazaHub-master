@@ -10,7 +10,7 @@
 # anything can still run the folder. Both carry their own trimmed Java runtime, so the till does not
 # depend on whatever JDK happens to be on the machine - which for a spaza counter is usually none.
 #
-# Requires a JDK 17+ on PATH (jpackage and jlink ship with it) plus dpkg-deb and fakeroot for the
+# Requires JDK 25 LTS on PATH (jpackage and jlink ship with it) plus dpkg-deb and fakeroot for the
 # .deb. Run from the repository root:  ./installer/build-linux.sh
 
 set -euo pipefail
@@ -33,7 +33,7 @@ OUT="dist"
 say() { printf '\n\033[1;32m==> %s\033[0m\n' "$1"; }
 die() { printf '\n\033[1;31mERROR: %s\033[0m\n' "$1" >&2; exit 1; }
 
-command -v jpackage >/dev/null || die "jpackage not found. Install a JDK 17 or newer."
+command -v jpackage >/dev/null || die "jpackage not found. Install JDK 25 LTS."
 command -v dpkg-deb >/dev/null || die "dpkg-deb not found. apt install dpkg-dev"
 
 say "Building the application jar"

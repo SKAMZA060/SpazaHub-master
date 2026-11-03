@@ -39,6 +39,8 @@ public class CartService {
 
     /** Reference of the most recent sale, printed on the customer receipt. */
     private String lastSaleReference;
+    /** Hub's sale ID, present only after the backend has accepted this sale. */
+    private Long lastSaleId;
 
     public CartService(int userId, ProductService productService) {
         this.cart = new ModelShoppingCart();
@@ -142,6 +144,10 @@ public class CartService {
         return lastRequestId;
     }
 
+    public Long getLastSaleId() {
+        return lastSaleId;
+    }
+
     public ModelProduct getProductByBarcode(String barcode) throws SQLException {
         return productService.getProductbyBacrode(barcode);
     }
@@ -165,6 +171,7 @@ public boolean checkout(String paymentMethod, int ownerId) {
     // Cleared here and set only when the server accepts the sale: a queued sale does not exist
     // server-side yet, so a gateway charge cannot reference it.
     lastRequestId = null;
+    lastSaleId = null;
 
     // Build sale items
     List<SaleItemDTO> items = new ArrayList<>();
@@ -190,6 +197,7 @@ public boolean checkout(String paymentMethod, int ownerId) {
 
         if (result != null && result.getId() != null) {
             lastRequestId = order.getRequestId();
+            lastSaleId = result.getId();
             cart.clearCart();
             pendingRequestId = null;
             lastSaleReference = "#" + result.getId();
@@ -221,6 +229,7 @@ private boolean acceptOffline(SaleOrderDTO order, List<SaleItemDTO> items, Strin
         new SaleSyncService().queue(order);
         productService.applyOfflineSale(items);
         cart.clearCart();
+        lastSaleId = null;
         lastSaleReference = "OFF-" + order.getRequestId().substring(0, 8).toUpperCase();
         pendingRequestId = null;
         Notifications.getInstance().show(Notifications.Type.WARNING, message);

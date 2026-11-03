@@ -29,7 +29,7 @@ $Dist      = Join-Path $Root "dist"
 Set-Location $Root
 
 if (-not (Get-Command jpackage -ErrorAction SilentlyContinue)) {
-    throw "jpackage not found. Install a JDK 17+ (JDK 21 recommended) and put its bin on PATH."
+    throw "jpackage not found. Install JDK 25 LTS and put its bin on PATH."
 }
 if (-not (Get-Command mvn -ErrorAction SilentlyContinue)) {
     throw "mvn not found. Install Maven and put it on PATH."

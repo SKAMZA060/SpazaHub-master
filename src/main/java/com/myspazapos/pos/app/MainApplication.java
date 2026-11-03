@@ -20,6 +20,8 @@ import com.myspazapos.pos.util.UpdateService;
 import com.myspazapos.pos.ui.settings.SettingsDialog;
 import com.myspazapos.pos.ui.component.ItemQuantity;
 import com.myspazapos.pos.util.ReceiptPrinter;
+import com.myspazapos.pos.util.OrderClearCode;
+import com.myspazapos.pos.dto.SaleOrderResponseDTO;
 import javax.swing.JPasswordField;
 import java.util.Optional;
 import java.awt.Color;
@@ -1006,6 +1008,19 @@ public class MainApplication extends JPanel {
     private void setupBarcodeScanner() {
         javax.swing.JTextField barcodeField = itemScanner1.getField();
         barcodeField.addActionListener(e -> {
+            String scanned = barcodeField.getText().trim();
+            if (OrderClearCode.isOrderCode(scanned)) {
+                barcodeField.setText("");
+                Long saleId = OrderClearCode.decode(scanned);
+                if (saleId == null) {
+                    Notifications.getInstance().show(Notifications.Type.ERROR,
+                            "Invalid SpazaHub order code.");
+                } else {
+                    clearOrderFromHub(saleId);
+                }
+                barcodeField.requestFocusInWindow();
+                return;
+            }
             try {
                 processBarcode();
             } catch (SQLException ex) {
@@ -1015,6 +1030,86 @@ public class MainApplication extends JPanel {
             }
         });
         barcodeField.requestFocusInWindow();
+    }
+
+    private void showOpenOrders() {
+        new SwingWorker<List<SaleOrderResponseDTO>, Void>() {
+            @Override
+            protected List<SaleOrderResponseDTO> doInBackground() throws Exception {
+                return ApiClient.getInstance().getList("/sales/open", SaleOrderResponseDTO.class);
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    List<SaleOrderResponseDTO> orders = get().stream()
+                            .filter(order -> order.getId() != null)
+                            .toList();
+                    if (orders.isEmpty()) {
+                        JOptionPane.showMessageDialog(MainApplication.this,
+                                "There are no uncleared Hub orders.",
+                                "Open orders", JOptionPane.INFORMATION_MESSAGE);
+                        return;
+                    }
+
+                    String[] choices = orders.stream().map(order -> "Order #" + order.getId()
+                            + "  |  " + (order.getTotalAmount() == null
+                                    ? "total unavailable"
+                                    : "R" + order.getTotalAmount().setScale(2,
+                                            java.math.RoundingMode.HALF_UP))
+                            + "  |  " + (order.getTimestamp() == null
+                                    ? "time unavailable" : order.getTimestamp()))
+                            .toArray(String[]::new);
+                    String selected = (String) JOptionPane.showInputDialog(
+                            MainApplication.this, "Select the completed sale to clear:",
+                            "Open Hub orders", JOptionPane.QUESTION_MESSAGE, null,
+                            choices, choices[0]);
+                    if (selected == null) {
+                        return;
+                    }
+                    int index = java.util.Arrays.asList(choices).indexOf(selected);
+                    if (index >= 0 && JOptionPane.showConfirmDialog(MainApplication.this,
+                            "Clear order #" + orders.get(index).getId()
+                                    + " from the active till list? The sale stays in Hub history.",
+                            "Confirm order clear", JOptionPane.YES_NO_OPTION)
+                            == JOptionPane.YES_OPTION) {
+                        clearOrderFromHub(orders.get(index).getId());
+                    }
+                } catch (Exception e) {
+                    Throwable cause = e.getCause() == null ? e : e.getCause();
+                    Log.error("Could not load open Hub orders", cause);
+                    Notifications.getInstance().show(Notifications.Type.ERROR,
+                            "Could not load open Hub orders: " + cause.getMessage());
+                }
+            }
+        }.execute();
+    }
+
+    private void clearOrderFromHub(long saleId) {
+        new SwingWorker<Void, Void>() {
+            @Override
+            protected Void doInBackground() throws Exception {
+                ApiClient.getInstance().postVoid("/sales/" + saleId + "/clear",
+                        java.util.Map.of());
+                return null;
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    get();
+                    Notifications.getInstance().show(Notifications.Type.SUCCESS,
+                            "Hub order #" + saleId + " cleared. The sale remains in history.");
+                } catch (Exception e) {
+                    Throwable cause = e.getCause() == null ? e : e.getCause();
+                    Log.error("Could not clear Hub order " + saleId, cause);
+                    Notifications.getInstance().show(Notifications.Type.ERROR,
+                            "Hub did not clear order #" + saleId + ": " + cause.getMessage());
+                } finally {
+                    itemScanner1.getField().requestFocusInWindow();
+                }
+            }
+        }.execute();
     }
 
     private void displayProductInfo(ModelProduct product) {
@@ -1157,7 +1252,9 @@ private void printReceipt(String paymentMethod, double change, List<ModelCartIte
         ReceiptPrinter printer = new ReceiptPrinter(
                 shopName, shopAddress, shopPhone,
                 receiptNumber, paymentMethod,
-                items, subtotal, vat, total, change, paymentLink
+                items, subtotal, vat, total, change, paymentLink,
+                cartService.getLastSaleId() == null
+                        ? null : OrderClearCode.encode(cartService.getLastSaleId())
         );
 
         printer.printToThermalPrinter();   // ESC/POS printing
@@ -1214,6 +1311,10 @@ private void printReceipt(String paymentMethod, double change, List<ModelCartIte
         javax.swing.JPanel cartHead = new javax.swing.JPanel(new java.awt.BorderLayout());
         cartHead.setOpaque(false);
         cartHead.add(com.myspazapos.pos.util.Ui.eyebrow("Cart"), java.awt.BorderLayout.WEST);
+        JButton clearOrders = new JButton("Open orders / clear");
+        clearOrders.setFocusable(false);
+        clearOrders.addActionListener(e -> showOpenOrders());
+        cartHead.add(clearOrders, java.awt.BorderLayout.EAST);
         cartCard.add(cartHead, java.awt.BorderLayout.NORTH);
 
         com.myspazapos.pos.util.Ui.RoundedCard cartSurface = com.myspazapos.pos.util.Ui.card(new java.awt.BorderLayout());

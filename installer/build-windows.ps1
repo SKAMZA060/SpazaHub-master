@@ -7,7 +7,7 @@
 # MUST be run on Windows. jpackage builds installers with the native tooling of the machine it runs
 # on - it cannot cross-build. A .deb cannot be produced here and an .exe cannot be produced on Linux.
 #
-# Requires: a JDK 17 or newer on PATH, and WiX Toolset 3.x for the .exe (jpackage uses it to build
+# Requires: JDK 25 LTS on PATH, and WiX Toolset 3.x for the .exe (jpackage uses it to build
 # the MSI it wraps). Without WiX, pass -Portable to build only the app image.
 #
 # Usage, from the repository root:
@@ -38,7 +38,7 @@ $jar = "target\$appName-$version.jar"
 $out = "dist"
 
 if (-not (Get-Command jpackage -ErrorAction SilentlyContinue)) {
-    Die "jpackage not found. Install a JDK 17 or newer and put its bin folder on PATH."
+    Die "jpackage not found. Install JDK 25 LTS and put its bin folder on PATH."
 }
 
 Say "Building the application jar"
