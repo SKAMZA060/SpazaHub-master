@@ -40,9 +40,20 @@ if ($MvnArgs) { mvn $MvnArgs -B -q clean package } else { mvn -B -q clean packag
 if ($LASTEXITCODE -ne 0) { throw "mvn package failed" }
 
 Write-Host "==> Staging application jar"
+# Resolve the shaded jar instead of hardcoding a name, which went stale the moment pom.xml's
+# version changed from 1.0-SNAPSHOT to 1.0.0.
+$jar = Get-ChildItem (Join-Path $Root "target") -Filter "$AppName-*.jar" |
+    Where-Object {
+        $_.Name -notlike "original-*" -and
+        $_.Name -notlike "*-sources.jar" -and
+        $_.Name -notlike "*-javadoc.jar"
+    } |
+    Select-Object -First 1
+if (-not $jar) { throw "No shaded jar in $Root\target - did mvn package run?" }
+Write-Host "    using $($jar.Name)"
 if (Test-Path $Stage) { Remove-Item -Recurse -Force $Stage }
 New-Item -ItemType Directory -Path $Stage | Out-Null
-Copy-Item "$Root\target\$AppName-1.0-SNAPSHOT.jar" "$Stage\$AppName.jar"
+Copy-Item $jar.FullName (Join-Path $Stage "$AppName.jar")
 
 if (Test-Path $Dist) { Remove-Item -Recurse -Force $Dist }
 New-Item -ItemType Directory -Path $Dist | Out-Null
@@ -78,6 +89,15 @@ if ($null -eq $wix) {
         --win-dir-chooser `
         --win-per-user-install
     if ($LASTEXITCODE -ne 0) { throw "jpackage msi failed" }
+
+    # jpackage names this "$AppName-$Version.msi". The Hub download page publishes a fixed
+    # filename, so normalise here rather than in CI - a local build then produces the same name a
+    # release does, and the two cannot drift.
+    $produced = Join-Path $Dist "$AppName-$Version.msi"
+    $wanted   = Join-Path $Dist "myspazapos_${Version}_win64.msi"
+    if ((Test-Path $produced) -and -not (Test-Path $wanted)) {
+        Move-Item $produced $wanted
+    }
 }
 
 Write-Host ""

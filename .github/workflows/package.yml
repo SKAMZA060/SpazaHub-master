@@ -1,7 +1,12 @@
 name: Package desktop client
 
-# Windows installers cannot be cross-built from Linux (jpackage needs the target platform, and
-# the .msi needs the WiX toolset), so both platforms are built here on their own runners.
+# Windows installers cannot be cross-built from Linux: jpackage needs the target platform and the
+# .msi needs the WiX toolset. So each OS is built on its own runner, and a third job stitches the
+# results into a GitHub Release.
+#
+# The release filenames are not cosmetic. Hub's /download page signs URLs for an exact allow-list
+# (see DownloadAllowList in the hub repo), so the scripts normalise jpackage's output to the
+# published names. Getting that wrong builds successfully and 404s for every visitor.
 
 on:
   workflow_dispatch:
@@ -10,16 +15,55 @@ on:
         description: "App version, e.g. 1.0.0"
         required: true
         default: "1.0.0"
+      publish_release:
+        description: "Create a GitHub Release with the installers attached"
+        type: boolean
+        default: false
   push:
     tags:
       - "v*"
 
-env:
-  APP_VERSION: ${{ github.event.inputs.version || '1.0.0' }}
+permissions:
+  contents: write
 
 jobs:
+  # One place decides the version. Reading it per-job let a tag push publish v1.2.0 binaries
+  # labelled 1.0.0, because `github.event.inputs.version` is empty on a tag.
+  prepare:
+    name: Resolve version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      release: ${{ steps.version.outputs.release }}
+    steps:
+      - id: version
+        env:
+          INPUT_VERSION: ${{ github.event.inputs.version }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -eu
+          if [ -n "${INPUT_VERSION:-}" ]; then
+            version="$INPUT_VERSION"
+          elif [ "$REF_TYPE" = "tag" ]; then
+            version="${REF_NAME#v}"
+          else
+            version="1.0.0"
+          fi
+          case "$version" in
+            *[!0-9.]*|"") echo "Not a version: '$version'" >&2; exit 1 ;;
+          esac
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ "$REF_TYPE" = "tag" ] || [ "${{ github.event.inputs.publish_release }}" = "true" ]; then
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          fi
+          echo "Building $version"
+
   linux:
     name: Linux (.deb + app image)
+    needs: prepare
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -35,18 +79,25 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y fakeroot
 
       - name: Build installers
-        run: ./scripts/package-linux.sh "$APP_VERSION"
+        run: ./scripts/package-linux.sh "${{ needs.prepare.outputs.version }}"
+
+      - name: Verify the expected artifact exists
+        run: |
+          set -eu
+          expected="dist/myspazapos_${{ needs.prepare.outputs.version }}_amd64.deb"
+          test -f "$expected" || { echo "Expected $expected"; ls -l dist; exit 1; }
 
       - uses: actions/upload-artifact@v4
         with:
-          name: myspazapos-linux-${{ env.APP_VERSION }}
+          name: myspazapos-linux
           path: |
-            dist/*.deb
+            dist/myspazapos_${{ needs.prepare.outputs.version }}_amd64.deb
             dist/MySpazaPOS/**
           if-no-files-found: error
 
   windows:
     name: Windows (.msi + app image)
+    needs: prepare
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -62,12 +113,65 @@ jobs:
 
       - name: Build installers
         shell: pwsh
-        run: ./scripts/package-windows.ps1 -Version "$env:APP_VERSION"
+        run: ./scripts/package-windows.ps1 -Version "${{ needs.prepare.outputs.version }}"
+
+      - name: Verify the expected artifact exists
+        shell: pwsh
+        run: |
+          $expected = "dist\myspazapos_${{ needs.prepare.outputs.version }}_win64.msi"
+          if (-not (Test-Path $expected)) {
+            Get-ChildItem dist | Select-Object Name
+            throw "Expected $expected"
+          }
 
       - uses: actions/upload-artifact@v4
         with:
-          name: myspazapos-windows-${{ env.APP_VERSION }}
+          name: myspazapos-windows
           path: |
-            dist/*.msi
+            dist/myspazapos_${{ needs.prepare.outputs.version }}_win64.msi
             dist/MySpazaPOS/**
           if-no-files-found: error
+
+  release:
+    name: Publish release
+    needs: [prepare, linux, windows]
+    if: needs.prepare.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Collect installers and checksums
+        run: |
+          set -eu
+          mkdir -p publish
+          find artifacts -type f \( -name '*.deb' -o -name '*.msi' \) -exec mv {} publish/ \;
+          cd publish
+          # A shop can check the file arrived intact; a truncated 49 MB download otherwise looks
+          # like a corrupt installer with no way to tell.
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          ls -lh
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ needs.prepare.outputs.version }}
+          name: MySpazaPOS ${{ needs.prepare.outputs.version }}
+          draft: true
+          generate_release_notes: true
+          body: |
+            MySpazaPOS retail point of sale, version ${{ needs.prepare.outputs.version }}.
+
+            Both installers bundle their own Java runtime, so no Java installation is needed.
+
+            | OS | File |
+            |---|---|
+            | Ubuntu / Debian | `myspazapos_${{ needs.prepare.outputs.version }}_amd64.deb` |
+            | Windows 10/11 | `myspazapos_${{ needs.prepare.outputs.version }}_win64.msi` |
+
+            The Android APK is built from the SpazaHubPOSAPP repository.
+
+            Upload these to the Hub bucket with the exact filenames above so `/download` can serve them.
+          files: publish/*
+          fail_on_unmatched_files: true

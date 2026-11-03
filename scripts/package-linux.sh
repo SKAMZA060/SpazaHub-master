@@ -32,9 +32,15 @@ echo "==> Building shaded jar"
 mvn ${MVN_ARGS:-} -B -q clean package
 
 echo "==> Staging application jar"
+# Resolve the shaded jar instead of hardcoding a name: this read "${APP_NAME}-1.0-SNAPSHOT.jar"
+# long after pom.xml moved to 1.0.0, so the script failed on every clean build.
+JAR="$(find "$ROOT/target" -maxdepth 1 -name "${APP_NAME}-*.jar" \
+    ! -name 'original-*' ! -name '*-sources.jar' ! -name '*-javadoc.jar' | head -1)"
+[ -n "$JAR" ] || { echo "No shaded jar in $ROOT/target - did mvn package run?"; exit 1; }
+echo "    using $(basename "$JAR")"
 rm -rf "$STAGE"
 mkdir -p "$STAGE"
-cp "$ROOT/target/${APP_NAME}-1.0-SNAPSHOT.jar" "$STAGE/${APP_NAME}.jar"
+cp "$JAR" "$STAGE/${APP_NAME}.jar"
 
 rm -rf "$DIST/$APP_NAME"
 mkdir -p "$DIST"
