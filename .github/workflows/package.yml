@@ -12,14 +12,19 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "App version, e.g. 1.0.0"
-        required: true
-        default: "1.0.0"
+        description: "App version (blank = read from pom.xml)"
+        required: false
+        default: ""
       publish_release:
         description: "Create a GitHub Release with the installers attached"
         type: boolean
         default: false
   push:
+    # Every commit to the mainline republishes the download. This is what removes the manual
+    # build-and-upload-on-EC2 step: push, wait for the green tick, the site already serves it.
+    branches:
+      - main
+      - master
     tags:
       - "v*"
 
@@ -36,6 +41,8 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       release: ${{ steps.version.outputs.release }}
     steps:
+      - uses: actions/checkout@v4
+
       - id: version
         env:
           INPUT_VERSION: ${{ github.event.inputs.version }}
@@ -48,7 +55,8 @@ jobs:
           elif [ "$REF_TYPE" = "tag" ]; then
             version="${REF_NAME#v}"
           else
-            version="1.0.0"
+            # A commit build still needs a true version, so read the one the build uses.
+            version="$(grep -m1 -oP '(?<=<version>)[^<]+' pom.xml)"
           fi
           case "$version" in
             *[!0-9.]*|"") echo "Not a version: '$version'" >&2; exit 1 ;;
@@ -95,6 +103,32 @@ jobs:
             dist/MySpazaPOS/**
           if-no-files-found: error
 
+      # Publishes straight to the bucket the download page signs URLs from. Two keys are written:
+      # the unversioned one the page serves (replaced every release) and an immutable archive.
+      - name: Publish to the download bucket
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_REGION: ${{ secrets.AWS_REGION }}
+          AWS_S3_BUCKET: ${{ secrets.AWS_S3_BUCKET }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -eu
+          if [ -z "${AWS_ACCESS_KEY_ID:-}" ] || [ -z "${AWS_S3_BUCKET:-}" ]; then
+            echo "::warning::AWS secrets are not configured; skipping upload. Set AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_REGION and AWS_S3_BUCKET in repo settings."
+            exit 0
+          fi
+          src="dist/myspazapos_${VERSION}_amd64.deb"
+          aws s3 cp "$src" "s3://${AWS_S3_BUCKET}/myspazapos_amd64.deb" \
+            --region "$AWS_REGION" \
+            --content-type application/vnd.debian.binary-package \
+            --cache-control "public, max-age=300"
+          aws s3 cp "$src" "s3://${AWS_S3_BUCKET}/myspazapos_${VERSION}_amd64.deb" \
+            --region "$AWS_REGION" \
+            --content-type application/vnd.debian.binary-package \
+            --cache-control "public, max-age=31536000, immutable"
+          echo "Published myspazapos_amd64.deb ($(du -h "$src" | cut -f1))"
+
   windows:
     name: Windows (.msi + app image)
     needs: prepare
@@ -131,6 +165,26 @@ jobs:
             dist/myspazapos_${{ needs.prepare.outputs.version }}_win64.msi
             dist/MySpazaPOS/**
           if-no-files-found: error
+
+      - name: Publish to the download bucket
+        shell: pwsh
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_REGION: ${{ secrets.AWS_REGION }}
+          AWS_S3_BUCKET: ${{ secrets.AWS_S3_BUCKET }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          if (-not $env:AWS_ACCESS_KEY_ID -or -not $env:AWS_S3_BUCKET) {
+            Write-Warning "AWS secrets are not configured; skipping upload."
+            exit 0
+          }
+          $src = "dist\myspazapos_$($env:VERSION)_win64.msi"
+          aws s3 cp $src "s3://$($env:AWS_S3_BUCKET)/myspazapos_win64.msi" --region $env:AWS_REGION --content-type application/x-msi --cache-control "public, max-age=300"
+          if ($LASTEXITCODE -ne 0) { throw "upload of myspazapos_win64.msi failed" }
+          aws s3 cp $src "s3://$($env:AWS_S3_BUCKET)/myspazapos_$($env:VERSION)_win64.msi" --region $env:AWS_REGION --content-type application/x-msi --cache-control "public, max-age=31536000, immutable"
+          if ($LASTEXITCODE -ne 0) { throw "upload of the versioned archive failed" }
+          Write-Host "Published myspazapos_win64.msi"
 
   release:
     name: Publish release
