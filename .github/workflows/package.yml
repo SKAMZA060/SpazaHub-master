@@ -20,13 +20,11 @@ on:
         type: boolean
         default: false
   push:
-    # Every commit to the mainline republishes the download. This is what removes the manual
-    # build-and-upload-on-EC2 step: push, wait for the green tick, the site already serves it.
-    branches:
-      - main
-      - master
-    tags:
-      - "v*"
+    # Every branch builds, so a feature branch shows a green tick and leaves downloadable artifacts
+    # on the run. Only the repository's default branch publishes to the live download: a branch
+    # under review must not replace what customers are installing.
+    branches: ["**"]
+    tags: ["v*"]
 
 permissions:
   contents: write
@@ -40,6 +38,7 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
       release: ${{ steps.version.outputs.release }}
+      publish: ${{ steps.version.outputs.publish }}
     steps:
       - uses: actions/checkout@v4
 
@@ -48,6 +47,8 @@ jobs:
           INPUT_VERSION: ${{ github.event.inputs.version }}
           REF_TYPE: ${{ github.ref_type }}
           REF_NAME: ${{ github.ref_name }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
           set -eu
           if [ -n "${INPUT_VERSION:-}" ]; then
@@ -62,6 +63,17 @@ jobs:
             *[!0-9.]*|"") echo "Not a version: '$version'" >&2; exit 1 ;;
           esac
           echo "version=$version" >> "$GITHUB_OUTPUT"
+
+          # Publish the live download only from the default branch, a tag, or a deliberate manual
+          # run. A feature-branch push builds and attaches artifacts but leaves the public download
+          # untouched.
+          if [ "$REF_TYPE" = "tag" ] || [ "$EVENT_NAME" = "workflow_dispatch" ] \
+              || [ "$REF_NAME" = "$DEFAULT_BRANCH" ]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          fi
+
           if [ "$REF_TYPE" = "tag" ] || [ "${{ github.event.inputs.publish_release }}" = "true" ]; then
             echo "release=true" >> "$GITHUB_OUTPUT"
           else
@@ -106,6 +118,7 @@ jobs:
       # Publishes straight to the bucket the download page signs URLs from. Two keys are written:
       # the unversioned one the page serves (replaced every release) and an immutable archive.
       - name: Publish to the download bucket
+        if: needs.prepare.outputs.publish == 'true'
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
@@ -167,6 +180,7 @@ jobs:
           if-no-files-found: error
 
       - name: Publish to the download bucket
+        if: needs.prepare.outputs.publish == 'true'
         shell: pwsh
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
