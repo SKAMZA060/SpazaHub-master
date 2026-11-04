@@ -20,6 +20,14 @@ ROOT="$(cd "$HERE/.." && pwd)"
 VERSION="${1:-1.0.0}"
 MAIN_CLASS="com.myspazapos.pos.MySpazaPos"
 APP_NAME="MySpazaPOS"
+
+# The Hub address a freshly installed till talks to.
+#
+# Without this the packaged app has no server URL at all and refuses to start with "No server URL
+# configured" - the installer/ scripts set it, these did not, so every CI-built installer shipped
+# unable to connect. It is only a default: SPAZAHUB_SERVER_URL, -Dspazahub.server.url or the
+# settings screen all override it per machine.
+SERVER_URL="${SPAZAHUB_PACKAGE_SERVER_URL:-https://myspazapos.co.za/api/desktop}"
 STAGE="$ROOT/target/jpackage-input"
 DIST="$ROOT/dist"
 
@@ -56,6 +64,7 @@ COMMON=(
   --vendor "MySpazaPOS"
   --java-options "-Xmx512m"
   --java-options "-Dfile.encoding=UTF-8"
+  --java-options "-Dspazahub.server.default=$SERVER_URL"
 )
 
 echo "==> Building app image"
@@ -68,6 +77,9 @@ jpackage "${COMMON[@]}" --type deb \
   --linux-menu-group "Office" \
   --linux-deb-maintainer "support@myspazapos.co.za"
 
+echo
+echo "This build points at: $SERVER_URL"
+echo "Override per machine with SPAZAHUB_SERVER_URL."
 echo
 echo "Done. Artifacts in $DIST:"
 ls -1sh "$DIST"
