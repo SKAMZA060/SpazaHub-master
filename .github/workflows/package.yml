@@ -127,9 +127,14 @@ jobs:
           VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           set -eu
-          if [ -z "${AWS_ACCESS_KEY_ID:-}" ] || [ -z "${AWS_S3_BUCKET:-}" ]; then
-            echo "::warning::AWS secrets are not configured; skipping upload. Set AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_REGION and AWS_S3_BUCKET in repo settings."
-            exit 0
+          # This step only runs when the run is meant to publish, so missing credentials are a
+          # misconfiguration, not a reason to skip. Exiting 0 here would produce a green build with
+          # no download - the exact "everything passed but nothing is downloadable" confusion this
+          # pipeline exists to remove.
+          if [ -z "${AWS_ACCESS_KEY_ID:-}" ] || [ -z "${AWS_SECRET_ACCESS_KEY:-}" ] \
+              || [ -z "${AWS_REGION:-}" ] || [ -z "${AWS_S3_BUCKET:-}" ]; then
+            echo "::error::This run is meant to publish but AWS secrets are missing. Set AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_REGION and AWS_S3_BUCKET under Settings > Secrets and variables > Actions."
+            exit 1
           fi
           src="dist/myspazapos_${VERSION}_amd64.deb"
           aws s3 cp "$src" "s3://${AWS_S3_BUCKET}/myspazapos_amd64.deb" \
@@ -189,9 +194,12 @@ jobs:
           AWS_S3_BUCKET: ${{ secrets.AWS_S3_BUCKET }}
           VERSION: ${{ needs.prepare.outputs.version }}
         run: |
-          if (-not $env:AWS_ACCESS_KEY_ID -or -not $env:AWS_S3_BUCKET) {
-            Write-Warning "AWS secrets are not configured; skipping upload."
-            exit 0
+          # Publishing was requested, so missing credentials are a misconfiguration. Failing is
+          # better than a green build that leaves the download page 404ing.
+          if (-not $env:AWS_ACCESS_KEY_ID -or -not $env:AWS_SECRET_ACCESS_KEY -or
+              -not $env:AWS_REGION -or -not $env:AWS_S3_BUCKET) {
+            Write-Error "This run is meant to publish but AWS secrets are missing. Set AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_REGION and AWS_S3_BUCKET."
+            exit 1
           }
           $src = "dist\myspazapos_$($env:VERSION)_win64.msi"
           aws s3 cp $src "s3://$($env:AWS_S3_BUCKET)/myspazapos_win64.msi" --region $env:AWS_REGION --content-type application/x-msi --cache-control "public, max-age=300"
