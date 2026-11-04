@@ -137,14 +137,22 @@ jobs:
             exit 1
           fi
           src="dist/myspazapos_${VERSION}_amd64.deb"
-          aws s3 cp "$src" "s3://${AWS_S3_BUCKET}/myspazapos_amd64.deb" \
-            --region "$AWS_REGION" \
-            --content-type application/vnd.debian.binary-package \
-            --cache-control "public, max-age=300"
-          aws s3 cp "$src" "s3://${AWS_S3_BUCKET}/myspazapos_${VERSION}_amd64.deb" \
-            --region "$AWS_REGION" \
-            --content-type application/vnd.debian.binary-package \
-            --cache-control "public, max-age=31536000, immutable"
+
+          # AccessDenied here almost always means the credentials belong to a download-only user.
+          # Say so, because the raw "CreateMultipartUpload ... not authorized" send people looking
+          # for a bucket-policy problem when the fix is one IAM action.
+          publish() {
+            if ! aws s3 cp "$1" "s3://${AWS_S3_BUCKET}/$2" \
+                --region "$AWS_REGION" \
+                --content-type application/vnd.debian.binary-package \
+                --cache-control "$3"; then
+              echo "::error::Upload of $2 was refused. The IAM user needs s3:PutObject on arn:aws:s3:::${AWS_S3_BUCKET}/myspazapos_* . A user granted only GetObject (a download user) cannot publish."
+              exit 1
+            fi
+          }
+
+          publish "$src" "myspazapos_amd64.deb" "public, max-age=300"
+          publish "$src" "myspazapos_${VERSION}_amd64.deb" "public, max-age=31536000, immutable"
           echo "Published myspazapos_amd64.deb ($(du -h "$src" | cut -f1))"
 
   windows:
@@ -202,10 +210,20 @@ jobs:
             exit 1
           }
           $src = "dist\myspazapos_$($env:VERSION)_win64.msi"
-          aws s3 cp $src "s3://$($env:AWS_S3_BUCKET)/myspazapos_win64.msi" --region $env:AWS_REGION --content-type application/x-msi --cache-control "public, max-age=300"
-          if ($LASTEXITCODE -ne 0) { throw "upload of myspazapos_win64.msi failed" }
-          aws s3 cp $src "s3://$($env:AWS_S3_BUCKET)/myspazapos_$($env:VERSION)_win64.msi" --region $env:AWS_REGION --content-type application/x-msi --cache-control "public, max-age=31536000, immutable"
-          if ($LASTEXITCODE -ne 0) { throw "upload of the versioned archive failed" }
+          
+          # AccessDenied here almost always means the credentials belong to a download-only user. Say so,
+          # because the raw "CreateMultipartUpload ... not authorized" sends people hunting for a bucket
+          # policy when the fix is one IAM action.
+          function Publish($Source, $Dest, $Cache) {
+            aws s3 cp $Source "s3://$($env:AWS_S3_BUCKET)/$Dest" --region $env:AWS_REGION --content-type application/x-msi --cache-control $Cache
+            if ($LASTEXITCODE -ne 0) {
+              Write-Error "Upload of $Dest was refused. The IAM user needs s3:PutObject on arn:aws:s3:::$($env:AWS_S3_BUCKET)/myspazapos_* . A user granted only GetObject (a download user) cannot publish."
+              exit 1
+            }
+          }
+          
+          Publish $src "myspazapos_win64.msi" "public, max-age=300"
+          Publish $src "myspazapos_$($env:VERSION)_win64.msi" "public, max-age=31536000, immutable"
           Write-Host "Published myspazapos_win64.msi"
 
   release:
