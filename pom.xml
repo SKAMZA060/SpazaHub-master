@@ -22,6 +22,31 @@
         <exec.mainClass>com.myspazapos.pos.MySpazaPos</exec.mainClass>
     </properties>
 
+    <!--
+        Three of the Swing libraries this app uses are not published to Maven Central:
+        org.jdesktop:timingframework, raven.toast:swing-toast-notifications and
+        raven.swing:spinner-progress. They were installed by hand into the developer's ~/.m2, so the
+        build worked locally and failed on every clean machine and CI runner with
+        "Could not find artifact ... in central".
+
+        They are now committed under libs/ in the standard repository layout and resolved from
+        there. A fresh clone builds with no manual install step.
+    -->
+    <repositories>
+        <repository>
+            <id>bundled-libs</id>
+            <url>file://${project.basedir}/libs</url>
+            <releases>
+                <enabled>true</enabled>
+                <!-- These jars are not published elsewhere, so they carry no .sha1 files. -->
+                <checksumPolicy>ignore</checksumPolicy>
+            </releases>
+            <snapshots>
+                <enabled>false</enabled>
+            </snapshots>
+        </repository>
+    </repositories>
+
     <dependencies>
         <dependency>
             <groupId>io.github.blackears</groupId>

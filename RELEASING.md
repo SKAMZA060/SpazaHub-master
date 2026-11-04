@@ -24,6 +24,24 @@ Two keys are written per platform:
 The unversioned names are the point: a release never requires editing the download page, the
 allow-list or a properties file. Bump the version in `pom.xml`; nothing else needs to change.
 
+## Bundled libraries
+
+Three Swing libraries are not on Maven Central and are committed under `libs/` in standard
+repository layout, declared in the pom as a `file://${project.basedir}/libs` repository:
+
+| Artifact | Why |
+|---|---|
+| `org.jdesktop:timingframework:1.0` | not published to Central |
+| `raven.toast:swing-toast-notifications:1.0.4` | not published to Central |
+| `raven.swing:spinner-progress:1.0.0` | not published to Central |
+
+They were previously installed by hand into a developer's `~/.m2`, which is why the build passed
+locally and failed on every clean machine and CI runner. Keeping them in `libs/` means a fresh clone
+and a runner resolve them with no manual step.
+
+To upgrade one, drop the new jar and pom into its `libs/<group>/<artifact>/<version>/` directory and
+update the version in `pom.xml`; delete the old directory in the same commit.
+
 ## Repository secrets
 
 Set these in **Settings → Secrets and variables → Actions**. Without them the build still runs and
