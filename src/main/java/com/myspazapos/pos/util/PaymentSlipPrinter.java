@@ -74,15 +74,14 @@ public class PaymentSlipPrinter {
         }
     }
 
+    /**
+     * The same printer the receipt uses.
+     *
+     * <p>Was a second copy of the name-guessing logic, which meant the slip and the receipt could go to
+     * different printers on the same till once one of them was changed.
+     */
     private PrintService findThermalPrinter() {
-        PrintService[] services = PrintServiceLookup.lookupPrintServices(null, null);
-        for (PrintService service : services) {
-            String name = service.getName().toLowerCase();
-            if (name.contains("thermal") || name.contains("receipt") || name.contains("pos")) {
-                return service;
-            }
-        }
-        return PrintServiceLookup.lookupDefaultPrintService();
+        return ReceiptPrinter.resolvePrinter();
     }
 
     private byte[] generate() throws IOException {

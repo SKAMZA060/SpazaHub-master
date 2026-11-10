@@ -1257,8 +1257,14 @@ private void printReceipt(String paymentMethod, double change, List<ModelCartIte
                         ? null : OrderClearCode.encode(cartService.getLastSaleId())
         );
 
-        printer.printToThermalPrinter();   // ESC/POS printing
-        Notifications.getInstance().show(Notifications.Type.SUCCESS, "Receipt printed!");
+        // Only claim success when the printer actually took it. The old code showed "Receipt printed!"
+        // unconditionally, so a missing printer produced a happy cashier and no receipt.
+        if (printer.printToThermalPrinter()) {
+            Notifications.getInstance().show(Notifications.Type.SUCCESS, "Receipt printed!");
+        } else {
+            Notifications.getInstance().show(Notifications.Type.WARNING,
+                    "The receipt did not print. Check the printer in Settings > Printing.");
+        }
     } catch (Exception e) {
         Log.error("Unexpected failure", e);
         Notifications.getInstance().show(Notifications.Type.ERROR,

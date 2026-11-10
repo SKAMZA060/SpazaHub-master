@@ -76,34 +76,27 @@ public class ReceiptPrinter {
      * Print receipt directly to the thermal printer using ESC/POS commands.
      * This will stop infinite paper feed because we send a fixed document with a cut command.
      */
-    public void printToThermalPrinter() {
+    public boolean printToThermalPrinter() {
         if (items == null || items.isEmpty()) {
             Log.warn("No items to print.");
-            return;
+            return false;
         }
 
         try {
             // 1. Generate ESC/POS data
             byte[] receiptData = generateEscPosReceipt();
 
-            // 2. Find thermal printer
-            PrintService[] services = PrintServiceLookup.lookupPrintServices(null, null);
-            PrintService thermalPrinter = null;
-            for (PrintService service : services) {
-                String name = service.getName().toLowerCase();
-                if (name.contains("thermal") || name.contains("receipt") || name.contains("pos")) {
-                    thermalPrinter = service;
-                    break;
-                }
-            }
+            // 2. Find the printer the shop chose in Settings.
+            //
+            // This used to guess from the printer's name and then quietly fall back to the system
+            // default. In a shop that also has an office printer, that printed the receipt on A4 -
+            // or nowhere - while the till still said "Receipt printed!". A chosen printer that is
+            // missing is now reported, because printing somewhere unexpected is worse than not
+            // printing: the cashier hands the customer the wrong slip and only finds out later.
+            PrintService thermalPrinter = resolvePrinter();
             if (thermalPrinter == null) {
-                Log.warn("No thermal printer found. Using default.");
-                thermalPrinter = PrintServiceLookup.lookupDefaultPrintService();
-            }
-
-            if (thermalPrinter == null) {
-                Log.warn("No printer available.");
-                return;
+                Log.warn("No usable receipt printer. Choose one in Settings > Printing.");
+                return false;
             }
 
             // 3. Send raw data
@@ -117,11 +110,60 @@ public class ReceiptPrinter {
 
             job.print(doc, attributes);
             Log.info("Receipt sent to " + thermalPrinter.getName());
+            return true;
 
         } catch (Exception e) {
-            Log.error("Unexpected failure", e);
-            Log.warn("Failed to print: " + e.getMessage());
+            Log.error("Unexpected failure while printing", e);
+            return false;
         }
+    }
+
+    /**
+     * The printer to send to, or null when there is none.
+     *
+     * <p>Order: the printer chosen in Settings, then a name that looks like a receipt printer, then
+     * nothing. Deliberately no silent fall back to the system default - in a shop that also has an
+     * office printer that is how a receipt ends up on A4.
+     */
+    static PrintService resolvePrinter() {
+        String chosen = AppConfig.get("print.printer", null);
+        PrintService[] services = PrintServiceLookup.lookupPrintServices(null, null);
+
+        if (chosen != null && !chosen.isBlank() && !chosen.startsWith("(system default)")) {
+            for (PrintService service : services) {
+                if (service.getName().equalsIgnoreCase(chosen.trim())) {
+                    return service;
+                }
+            }
+            Log.warn("The chosen receipt printer '" + chosen + "' is not installed on this computer.");
+            return null;
+        }
+
+        // "(system default)" was chosen explicitly, so honouring the default is what was asked for.
+        if (chosen != null && chosen.startsWith("(system default)")) {
+            return PrintServiceLookup.lookupDefaultPrintService();
+        }
+
+        // Nothing chosen yet: a name that says it is a till printer is a better guess than the default.
+        for (PrintService service : services) {
+            String name = service.getName().toLowerCase();
+            if (name.contains("thermal") || name.contains("receipt") || name.contains("pos")) {
+                return service;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Characters per line for the configured roll.
+     *
+     * <p>58mm paper fits 32 characters at the printer's default font and 80mm fits 48. The ruled lines
+     * were hardcoded to 32, so an 80mm printer used only two thirds of its width and the receipt looked
+     * like it had been trimmed.
+     */
+    static int columns() {
+        String width = AppConfig.get("print.width", "80mm");
+        return width != null && width.startsWith("58") ? 32 : 48;
     }
 
     /**
@@ -165,7 +207,7 @@ public class ReceiptPrinter {
         }
 
         // Separator line
-        out.write(("=".repeat(32)).getBytes("CP437"));
+        out.write(("=".repeat(columns())).getBytes("CP437"));
         out.write(0x0A);
 
         // Receipt metadata (left aligned)
@@ -179,7 +221,7 @@ public class ReceiptPrinter {
         out.write(0x0A);
 
         // Separator
-        out.write(("-".repeat(32)).getBytes("CP437"));
+        out.write(("-".repeat(columns())).getBytes("CP437"));
         out.write(0x0A);
 
         // --- Items (header) ---
@@ -202,7 +244,7 @@ public class ReceiptPrinter {
         }
 
         // Separator
-        out.write(("-".repeat(32)).getBytes("CP437"));
+        out.write(("-".repeat(columns())).getBytes("CP437"));
         out.write(0x0A);
 
         // --- Totals ---
@@ -253,7 +295,7 @@ public class ReceiptPrinter {
         }
 
         // Separator
-        out.write(("=".repeat(32)).getBytes("CP437"));
+        out.write(("=".repeat(columns())).getBytes("CP437"));
         out.write(0x0A);
 
         // --- Footer (Brand, tagline, thank you) ---
