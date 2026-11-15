@@ -48,7 +48,6 @@ import javax.swing.JTextField;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
-import com.myspazapos.pos.ui.modal.PaymentProcessing;
 import com.myspazapos.pos.ui.modal.QrPaymentDialog;
 import com.myspazapos.pos.service.PaymentGatewayService;
 import javax.swing.SwingWorker;
@@ -94,16 +93,18 @@ public class MainApplication extends JPanel {
         });
 
         startSaleSync();
-        refreshPaymentButtonLabel();
+        refreshPaymentMethods();
     }
 
     /**
-     * Labels the payment button after the gateway this shop is configured for.
+     * Offers exactly the acquirers this shop has activated, and cash when it has none.
      *
-     * <p>Falls back to the neutral "Card payment" when no gateway is usable, which is the same state
-     * that makes the button open the manual recording screen.
+     * <p>The payment methods are the shop's own configuration, not the server's catalogue. Anything
+     * the shop has not supplied credentials for is left off the till entirely: an operator cannot
+     * tell two identically-labelled buttons apart, and a button whose only outcome is "no gateway is
+     * set up" teaches them to distrust the till.
      */
-    private void refreshPaymentButtonLabel() {
+    private void refreshPaymentMethods() {
         new SwingWorker<PaymentGatewayService.Capabilities, Void>() {
             @Override
             protected PaymentGatewayService.Capabilities doInBackground() {
@@ -111,10 +112,10 @@ public class MainApplication extends JPanel {
                     return new PaymentGatewayService().capabilities();
                 } catch (Exception e) {
                     // Silently swallowing this is what made a broken configuration look like a shop
-                    // with no gateways: the button fell back to "Card payment" and nothing anywhere
-                    // said why. The reason goes to the log, where support can see it.
-                    Log.warn("Could not read payment capabilities, so the till will record payments "
-                            + "instead of charging them: " + e.getMessage());
+                    // with no gateways: nothing anywhere said why. The reason goes to the log, where
+                    // support can see it.
+                    Log.warn("Could not read payment capabilities, so the till will take cash only: "
+                            + e.getMessage());
                     return null;
                 }
             }
@@ -127,19 +128,19 @@ public class MainApplication extends JPanel {
                 } catch (Exception e) {
                     caps = null;
                 }
-                if (PaymentGatewayService.canCharge(caps)) {
-                    cart11.setCardButtonLabel(
-                            PaymentGatewayService.displayName(caps.preferredProvider));
-                } else {
-                    cart11.setCardButtonLabel("Card payment");
-                    // A shop that has configured a gateway but is showing the fallback needs to know
-                    // the difference between "we could not reach the server" and "nothing is set up".
-                    Log.warn("No gateway is usable on this till. If one is configured, check the "
-                            + "server address and that this shop's credentials are still valid.");
+
+                List<Cart1.Acquirer> acquirers = new ArrayList<>();
+                for (String id : PaymentGatewayService.activatedProviderIds(caps)) {
+                    acquirers.add(new Cart1.Acquirer(id, PaymentGatewayService.shortName(id)));
                 }
-                // Only offer SnapScan when the server says this shop can actually charge on it.
-                cart11.setSnapscanAvailable(
-                        PaymentGatewayService.providerIds(caps).contains("snapscan"));
+
+                if (acquirers.isEmpty()) {
+                    Log.warn("No merchant acquirer is activated for this shop, so the till offers "
+                            + "cash only. Activate one under Settings > Payment gateways.");
+                }
+
+                cart11.setAcquirers(acquirers, caps == null ? null : caps.preferredProvider,
+                        MainApplication.this::startGatewayPayment);
             }
         }.execute();
     }
@@ -430,12 +431,8 @@ public class MainApplication extends JPanel {
         // Set up calculator button listeners
         setupCalculatorListeners();
 
-        // Card button -> open payment modal
-        cart11.addCardButtonActionListener(e -> openCardPaymentModal());
-
-        // SnapScan is its own gateway, so it gets its own button rather than sharing the card one.
-        cart11.addSnapscanButtonActionListener(e -> startGatewayPayment("snapscan"));
-
+        // The gateway buttons are built by refreshPaymentMethods() from the shop's activated
+        // acquirers, so only cash needs wiring here.
         // Cash button -> show calculator
         cart11.addCashButtonActionListener(e -> showCashCalculator());
 
@@ -713,73 +710,6 @@ public class MainApplication extends JPanel {
     }
 }
 
-    // -------------------------------------------------------------------------
-    // Card payment flow
-    // -------------------------------------------------------------------------
-    private void openCardPaymentModal() {
-        if (cartService.isEmpty()) {
-            Notifications.getInstance().show(Notifications.Type.WARNING, "Cart is empty!");
-            return;
-        }
-
-        // Ask the server what this shop can actually do before offering anything: a shop without a
-        // usable gateway key, or without recent two-factor verification, must fall back to recording.
-        new SwingWorker<PaymentGatewayService.Capabilities, Void>() {
-            @Override
-            protected PaymentGatewayService.Capabilities doInBackground() {
-                try {
-                    return new PaymentGatewayService().capabilities();
-                } catch (Exception e) {
-                    System.getLogger(MainApplication.class.getName())
-                            .log(System.Logger.Level.WARNING, "No payment capabilities", e);
-                    return null;
-                }
-            }
-
-            @Override
-            protected void done() {
-                PaymentGatewayService.Capabilities caps;
-                try {
-                    caps = get();
-                } catch (Exception e) {
-                    caps = null;
-                }
-                if (PaymentGatewayService.canCharge(caps)) {
-                    startGatewayPayment(caps.preferredProvider);
-                    return;
-                }
-                // Falling back silently made a working till look broken, so say which of the three
-                // reasons applies before offering the manual recording screen.
-                if (caps == null) {
-                    Notifications.getInstance().show(Notifications.Type.WARNING,
-                            "Could not reach the payment server - record the card payment manually.");
-                } else if (caps.isRecordedOnly()) {
-                    Notifications.getInstance().show(Notifications.Type.WARNING,
-                            caps.reason != null && !caps.reason.isBlank()
-                                    ? caps.reason
-                                    : "No payment gateway is set up - record the card payment manually.");
-                } else {
-                    Notifications.getInstance().show(Notifications.Type.WARNING,
-                            "No default gateway is set. Choose one in Settings > Security > Payment gateways.");
-                }
-                openManualCardModal();
-            }
-        }.execute();
-    }
-
-    /** Records a card payment the till did not verify. Used when no gateway can be charged. */
-    private void openManualCardModal() {
-        PaymentProcessing paymentDialog = new PaymentProcessing(
-                (JFrame) SwingUtilities.getWindowAncestor(this), true);
-
-        paymentDialog.AddOkbuttonActionListner(e -> {
-            doCheckout("Card");
-            paymentDialog.dispose();
-        });
-
-        paymentDialog.setVisible(true);
-    }
-
     /**
      * Takes the payment through the merchant's configured gateway.
      *
@@ -788,6 +718,12 @@ public class MainApplication extends JPanel {
      * behind, and the operator is told so rather than shown a paid receipt.
      */
     private void startGatewayPayment(String provider) {
+        // The button is now the only way in, and it is visible on an empty cart. Checking here keeps
+        // an accidental tap from recording a zero-rand sale.
+        if (cartService.isEmpty()) {
+            Notifications.getInstance().show(Notifications.Type.WARNING, "Cart is empty!");
+            return;
+        }
         List<ModelCartItem> items = cartService.getCartItems();
         BigDecimal subtotal = cartService.getSubtotal();
         BigDecimal vat = cartService.getTax();

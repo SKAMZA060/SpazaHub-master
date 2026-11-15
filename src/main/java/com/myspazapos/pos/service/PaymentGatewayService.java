@@ -152,23 +152,44 @@ public class PaymentGatewayService {
         return api.post("/payments/intents/" + intentId + "/confirm-manual", body, Intent.class);
     }
 
-    /** Convenience for callers that only need to know whether a gateway is chargeable. */
-    public static boolean canCharge(Capabilities caps) {
-        return caps != null && !caps.isRecordedOnly()
-                && caps.preferredProvider != null && !caps.preferredProvider.isBlank();
+    /**
+     * The name to put on a payment button, where horizontal space is scarce.
+     *
+     * <p>"Peach Payments" is the brand but clips to "Peach Pay..." when three methods share a narrow
+     * sidebar, so the first word is used on the till. The full name stays in {@link #displayName}
+     * for the QR dialog, where there is room to be precise.
+     */
+    public static String shortName(String providerId) {
+        String full = displayName(providerId);
+        int space = full.indexOf(' ');
+        return space > 0 ? full.substring(0, space) : full;
     }
 
-    /** Providers this shop may use, newest-safe default first. Never null. */
-    public static List<String> providerIds(Capabilities caps) {
+    /**
+     * Providers this shop has actually activated: an adapter exists AND the shop stored a key for it
+     * that Meta-side verification passed.
+     *
+     * <p>The server sets {@code integrated} to exactly that, so it is the only field that may decide
+     * whether a payment button appears. Empty means the shop takes cash only.
+     */
+    public static List<String> activatedProviderIds(Capabilities caps) {
         java.util.List<String> ids = new java.util.ArrayList<>();
-        if (caps != null && caps.providers != null) {
-            caps.providers.forEach(el -> {
-                JsonObject o = el.getAsJsonObject();
-                if (o.has("id") && !o.get("id").isJsonNull()) {
-                    ids.add(o.get("id").getAsString());
-                }
-            });
+        if (caps == null || caps.providers == null) {
+            return ids;
         }
+        caps.providers.forEach(el -> {
+            JsonObject o = el.getAsJsonObject();
+            if (!o.has("id") || o.get("id").isJsonNull()) {
+                return;
+            }
+            // Absent "integrated" means an older server that never sent it; treat that as not
+            // activated rather than quietly offering a gateway nobody has proved works.
+            boolean integrated = o.has("integrated") && !o.get("integrated").isJsonNull()
+                    && o.get("integrated").getAsBoolean();
+            if (integrated) {
+                ids.add(o.get("id").getAsString());
+            }
+        });
         return ids;
     }
 }
