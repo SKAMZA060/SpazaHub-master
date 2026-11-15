@@ -12,7 +12,7 @@ import java.util.Properties;
 /**
  * The till's local settings file.
  *
- * <p>One owner for {@code ~/.spazahub/config.properties}, because it was previously read in two
+ * <p>One owner for {@code ~/.myspazapos/config.properties}, because it was previously read in two
  * places with separate {@code Properties} objects - so a value saved by one screen was invisible to
  * the other until the app restarted.
  *

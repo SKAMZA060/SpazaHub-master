@@ -21,7 +21,7 @@ import java.util.logging.Logger;
  * message the app produced was written to nothing. The result was that "it opened the activation
  * screen again" could not be investigated at all.
  *
- * <p>Writes to {@code ~/.spazahub/logs/till-YYYY-MM-DD.log}, keeping a week. A line per write, no
+ * <p>Writes to {@code ~/.myspazapos/logs/till-YYYY-MM-DD.log}, keeping a week. A line per write, no
  * buffering games: if the till is killed mid-sale, the last line it wrote still matters.
  *
  * <p>Deliberately minimal rather than pulling in a logging framework. The requirement is one file an

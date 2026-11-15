@@ -140,8 +140,8 @@ public final class SettingsDialog extends JDialog {
         addRow(panel, "Terminal label", labelField());
         addRow(panel, "Server", readOnly(serverSummary()));
 
-        panel.add(hint("The server address is set per deployment. Use the -Dspazahub.server.url "
-                + "option or SPAZAHUB_SERVER_URL to point this till somewhere else."));
+        panel.add(hint("The server address is set per deployment. Use the -Dmyspazapos.server.url "
+                + "option or MYSPAZAPOS_SERVER_URL to point this till somewhere else."));
         return panel;
     }
 
@@ -358,14 +358,13 @@ public final class SettingsDialog extends JDialog {
         addRow(panel, "Terminal id", readOnly(terminalId));
         addRow(panel, "Waiting sales", readOnly(String.valueOf(SaleQueue.count())));
         addRow(panel, "Settings file", readOnly(AppConfig.file().toString()));
-        addRow(panel, "Log folder", readOnly(
-                java.nio.file.Paths.get(System.getProperty("user.home"), ".spazahub", "logs")
-                        .toString()));
+        addRow(panel, "Log folder", readOnly(com.myspazapos.pos.util.AppHome.resolve("logs")
+                .toString()));
 
         JButton openLogs = new JButton("Open the log folder");
         openLogs.setFont(Brand.smallMedium());
         openLogs.addActionListener(e -> openFolder(
-                Path.of(System.getProperty("user.home"), ".spazahub", "logs")));
+                com.myspazapos.pos.util.AppHome.resolve("logs")));
         panel.add(openLogs, wideRow());
 
         panel.add(hint("When something goes wrong, the log folder is the first thing to send to "
@@ -503,7 +502,8 @@ public final class SettingsDialog extends JDialog {
     private String serverSummary() {
         String url = AppConfig.get("server.url", null);
         if (url == null) {
-            return System.getenv("SPAZAHUB_SERVER_URL") != null ? "(from environment)" : "(unset)";
+            return com.myspazapos.pos.util.AppHome.env("SERVER_URL") != null
+                    ? "(from environment)" : "(unset)";
         }
         return url;
     }

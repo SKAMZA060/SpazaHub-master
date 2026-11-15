@@ -6,6 +6,7 @@ import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 import java.io.IOException;
+import com.myspazapos.pos.util.AppHome;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -46,7 +47,7 @@ public final class SecretStore {
     private static final int GCM_IV_BYTES = 12;
 
     private static final Path KEY_FILE =
-            Paths.get(System.getProperty("user.home"), ".spazahub", ".store.key");
+            AppHome.resolve(".store.key");
 
     private static final boolean WINDOWS =
             System.getProperty("os.name", "").toLowerCase().contains("win");

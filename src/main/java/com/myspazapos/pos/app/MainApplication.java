@@ -297,8 +297,7 @@ public class MainApplication extends JPanel {
      */
     private String terminalId() {
         try {
-            java.nio.file.Path file = java.nio.file.Paths.get(
-                    System.getProperty("user.home"), ".spazahub", "terminal-id");
+            java.nio.file.Path file = com.myspazapos.pos.util.AppHome.resolve("terminal-id");
             return java.nio.file.Files.exists(file)
                     ? java.nio.file.Files.readString(file).trim() : "(not yet assigned)";
         } catch (Exception e) {
@@ -357,7 +356,7 @@ public class MainApplication extends JPanel {
                 if (left > 0) {
                     JOptionPane.showMessageDialog(this,
                             left + " sale(s) could not be sent and will be sent the next time "
-                                    + "the till opens. Do not delete the .spazahub folder.",
+                                    + "the till opens. Do not delete the " + com.myspazapos.pos.util.AppHome.DIR_NAME + " folder.",
                             "Closed with unsent sales", JOptionPane.WARNING_MESSAGE);
                 }
                 System.exit(0);

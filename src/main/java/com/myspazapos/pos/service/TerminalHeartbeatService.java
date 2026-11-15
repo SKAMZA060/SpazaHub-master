@@ -1,6 +1,7 @@
 package com.myspazapos.pos.service;
 
 import com.myspazapos.pos.util.ApiClient;
+import com.myspazapos.pos.util.AppHome;
 import com.myspazapos.pos.util.Log;
 
 import com.google.gson.JsonObject;
@@ -34,7 +35,7 @@ public class TerminalHeartbeatService {
 
     /** Written on first run so this install keeps one identity across restarts. */
     private static final Path ID_FILE =
-            Paths.get(System.getProperty("user.home"), ".spazahub", "terminal-id");
+            AppHome.resolve("terminal-id");
 
     private final ApiClient api;
     private final SaleSyncService saleSync;

@@ -98,8 +98,8 @@ private ApiClient() {
      * the Hub on another machine at a 192.168.x address. A private network address is now accepted
      * too, but only with the opt-in, and never a public host over plain HTTP.
      *
-     * <p>The opt-in is read from {@code -Dspazahub.allowInsecure=true}, {@code allow.insecure=true}
-     * in config.properties, or {@code SPAZAHUB_ALLOW_INSECURE=true}. It is logged loudly whenever it
+     * <p>The opt-in is read from {@code -Dmyspazapos.allowInsecure=true}, {@code allow.insecure=true}
+     * in config.properties, or {@code MYSPAZAPOS_ALLOW_INSECURE=true}. It is logged loudly whenever it
      * takes effect, because a shipped till running with it would be a silent downgrade.
      */
     private static void requireSecure(String url) {
@@ -124,7 +124,7 @@ private ApiClient() {
                 "Refusing to send shop data over an unencrypted connection: " + url
                         + ". Use an https:// server URL. While developing against a local or LAN "
                         + "server, set allow.insecure=true in " + AppConfig.file()
-                        + " (or start with -Dspazahub.allowInsecure=true).");
+                        + " (or start with -Dmyspazapos.allowInsecure=true).");
     }
 
     /** True when the operator has explicitly said plain HTTP is acceptable on this machine. */
@@ -340,7 +340,7 @@ private ApiClient() {
         if (baseUrl == null || baseUrl.isBlank()) {
             throw new IllegalStateException(
                     "No server URL is configured. Set it in " + System.getProperty("user.home")
-                            + "/.spazahub/config.properties, config.properties, or -Dspazahub.server.url.");
+                            + "/.myspazapos/config.properties, config.properties, or -Dmyspazapos.server.url.");
         }
         String target = baseUrl + path;
         requireSecure(target);
@@ -437,7 +437,7 @@ private static String normalizeUrl(String url) {
 
 private static String loadBaseUrl() {
     // An explicit override always wins: it is how a packaged terminal is pointed at production
-    // without editing the jar, e.g. SPAZAHUB_SERVER_URL=https://myspazapos.co.za/api/desktop
+    // without editing the jar, e.g. MYSPAZAPOS_SERVER_URL=https://myspazapos.co.za/api/desktop
     String fromEnv = AppHome.env(SERVER_URL_ENV);
     if (fromEnv != null && !fromEnv.isBlank()) {
         Log.info("🌐 Using server URL from " + SERVER_URL_ENV + ": " + fromEnv);
