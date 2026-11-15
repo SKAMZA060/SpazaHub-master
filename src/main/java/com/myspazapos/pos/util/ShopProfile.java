@@ -21,8 +21,7 @@ import java.util.Properties;
  */
 public class ShopProfile {
 
-    private static final Path FILE = Paths.get(System.getProperty("user.home"),
-            ".spazahub", "shop.properties");
+    private static final Path FILE = AppHome.resolve("shop.properties");
 
     private ShopProfile() {
     }

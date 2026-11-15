@@ -35,7 +35,7 @@ public final class Log {
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("yyyy-MM-dd");
 
     private static final Path LOG_DIR =
-            Paths.get(System.getProperty("user.home"), ".spazahub", "logs");
+            AppHome.resolve("logs");
 
     /** Kept short on purpose: a week is enough to investigate a complaint from last week. */
     private static final int RETAIN_DAYS = 7;

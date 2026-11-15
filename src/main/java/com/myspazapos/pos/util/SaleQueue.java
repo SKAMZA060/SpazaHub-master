@@ -28,7 +28,7 @@ import java.util.List;
  */
 public class SaleQueue {
 
-    private static final Path BASE = Paths.get(System.getProperty("user.home"), ".spazahub");
+    private static final Path BASE = AppHome.dir();
     private static final Path PENDING_DIR = BASE.resolve("pending-sales");
     private static final Path REJECTED_DIR = BASE.resolve("rejected-sales");
     private static final Gson GSON = new Gson();

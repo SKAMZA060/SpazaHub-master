@@ -24,8 +24,7 @@ import java.util.List;
  */
 public class ProductCache {
 
-    private static final Path FILE = Paths.get(System.getProperty("user.home"),
-            ".spazahub", "cache", "products.json");
+    private static final Path FILE = AppHome.resolve("cache", "products.json");
     private static final Gson GSON = new Gson();
     private static final Type LIST_TYPE = new TypeToken<List<ModelProduct>>() { }.getType();
 

@@ -9,8 +9,33 @@ import java.time.LocalDate;
 
 public class LicenseManager {
 
-    private static final String FILE_NAME = ".spazahub_license.dat";
-    private static final Path PATH = Paths.get(System.getProperty("user.home"), FILE_NAME);
+    private static final String FILE_NAME = ".myspazapos_license.dat";
+    private static final String LEGACY_FILE_NAME = ".spazahub_license.dat";
+
+    /**
+     * The licence file, adopted from its old name the first time it is needed.
+     *
+     * <p>Renaming the product renamed the file. A shop that is already activated must not be sent
+     * back to the activation screen - and could not be, offline - so the old file is moved into
+     * place rather than ignored.
+     */
+    private static final Path PATH = adopt();
+
+    private static Path adopt() {
+        Path home = Paths.get(System.getProperty("user.home", "."));
+        Path current = home.resolve(FILE_NAME);
+        Path legacy = home.resolve(LEGACY_FILE_NAME);
+        if (!Files.exists(current) && Files.exists(legacy)) {
+            try {
+                Files.move(legacy, current);
+                Log.info("Adopted the existing activation from " + LEGACY_FILE_NAME);
+            } catch (IOException e) {
+                Log.warn("Could not move " + legacy + " to " + current + ": " + e.getMessage());
+                return legacy;
+            }
+        }
+        return current;
+    }
 
     // Save with all fields (8 lines)
     public static void saveLicenseData(String key, String owner, String shop, 

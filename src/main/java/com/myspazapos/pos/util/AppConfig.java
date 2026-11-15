@@ -22,8 +22,7 @@ import java.util.Properties;
  */
 public final class AppConfig {
 
-    private static final Path FILE =
-            Paths.get(System.getProperty("user.home"), ".spazahub", "config.properties");
+    private static final Path FILE = AppHome.resolve("config.properties");
 
     private static final Object LOCK = new Object();
     private static Properties cache;

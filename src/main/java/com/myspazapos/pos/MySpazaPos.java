@@ -12,6 +12,7 @@ import com.myspazapos.pos.app.Onboarding;
 import com.myspazapos.pos.setup.SplashScreen;
 import com.myspazapos.pos.util.ModernFlatLafThemeManager;
 import com.myspazapos.pos.util.ModernFlatLafThemeManager.ThemeType;
+import com.myspazapos.pos.util.AppHome;
 import com.myspazapos.pos.util.LicenseManager;
 import com.myspazapos.pos.util.Log;
 import com.myspazapos.pos.util.ApiClient;
@@ -176,18 +177,18 @@ public class MySpazaPos {
         if (message.contains("unencrypted connection")) {
             advice = "This till is pointed at a server address it is not allowed to use.\n\n"
                     + "Ask whoever set the till up to check the server address in "
-                    + System.getProperty("user.home") + "/.spazahub/config.properties\n\n"
+                    + AppHome.resolve("config.properties") + "\n\n"
                     + "(Development only: allow.insecure=true permits plain HTTP on a local "
                     + "network address.)";
         } else if (message.contains("No server URL")) {
             advice = "This till has not been told where its server is.\n\n"
                     + "Set server.url in " + System.getProperty("user.home")
-                    + "/.spazahub/config.properties, or the SPAZAHUB_SERVER_URL environment "
+                    + AppHome.DIR_NAME + "/config.properties, or the MYSPAZAPOS_SERVER_URL environment "
                     + "variable, then open MySpazaPOS again.";
         } else {
             advice = "MySpazaPOS could not start.\n\n"
                     + "The details have been written to the log folder at "
-                    + System.getProperty("user.home") + "/.spazahub/logs - send the newest file to "
+                    + AppHome.resolve("logs") + " - send the newest file to "
                     + "support@myspazapos.co.za.";
         }
 

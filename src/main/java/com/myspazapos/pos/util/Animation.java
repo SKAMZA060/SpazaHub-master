@@ -25,8 +25,8 @@ import java.awt.Window;
  * flashes. Fading a layer over a finished screen cannot break layout, cannot drop a frame, and
  * cannot leave a half-painted control behind.
  *
- * <p>Motion is cosmetic, so it can be turned off: run with {@code -Dspazahub.reduceMotion=true},
- * or set {@code SPAZAHUB_REDUCE_MOTION=1}. Nothing here is required for the app to work, and every
+ * <p>Motion is cosmetic, so it can be turned off: run with {@code -Dmyspazapos.reduceMotion=true},
+ * or set {@code MYSPAZAPOS_REDUCE_MOTION=1}. Nothing here is required for the app to work, and every
  * method fails silently rather than interrupt a cashier.
  */
 public final class Animation {
@@ -39,11 +39,11 @@ public final class Animation {
     }
 
     public static boolean isReduceMotion() {
-        String property = System.getProperty("spazahub.reduceMotion");
+        String property = AppHome.property("reduceMotion");
         if (property != null && Boolean.parseBoolean(property)) {
             return true;
         }
-        String env = System.getenv("SPAZAHUB_REDUCE_MOTION");
+        String env = AppHome.env("REDUCE_MOTION");
         return env != null && (env.equals("1") || env.equalsIgnoreCase("true"));
     }
 

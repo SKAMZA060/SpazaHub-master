@@ -37,7 +37,7 @@ public final class UpdateService {
 
     /** Directory the verified downloads wait in. */
     private static final Path STAGE_DIR =
-            Paths.get(System.getProperty("user.home"), ".spazahub", "updates");
+            AppHome.resolve("updates");
 
     private static final Duration TIMEOUT = Duration.ofSeconds(20);
 

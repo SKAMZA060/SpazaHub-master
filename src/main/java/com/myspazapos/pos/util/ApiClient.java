@@ -27,7 +27,7 @@ public class ApiClient {
     private final Gson gson;
     private String baseUrl = loadBaseUrl();
     /** Explicit opt-in for plain-HTTP development; never set in a shipped build. */
-    private static final boolean ALLOW_INSECURE = Boolean.getBoolean("spazahub.allowInsecure");
+    private static final boolean ALLOW_INSECURE = AppHome.flag("allowInsecure");
 
     private static final java.util.concurrent.atomic.AtomicBoolean INSECURE_WARNED =
             new java.util.concurrent.atomic.AtomicBoolean(false);
@@ -130,9 +130,9 @@ private ApiClient() {
     /** True when the operator has explicitly said plain HTTP is acceptable on this machine. */
     private static boolean insecureAllowed() {
         return ALLOW_INSECURE
-                || Boolean.getBoolean("spazahub.allowInsecure")
+                || AppHome.flag("allowInsecure")
                 || AppConfig.getBool("allow.insecure", false)
-                || "true".equalsIgnoreCase(System.getenv("SPAZAHUB_ALLOW_INSECURE"));
+                || "true".equalsIgnoreCase(AppHome.env("ALLOW_INSECURE"));
     }
 
     /**
@@ -411,8 +411,13 @@ public String postRawPublic(String path, String jsonBody) throws IOException {
     }
 }
 
-/** Environment variable that points a terminal at its backend. Set per deployment. */
-    private static final String SERVER_URL_ENV = "SPAZAHUB_SERVER_URL";
+/**
+ * Environment variable that points a terminal at its backend. Set per deployment.
+ *
+ * <p>Read through {@link AppHome#env} so the pre-rename spelling keeps working on machines whose
+ * shortcuts were written before the product was renamed.
+ */
+    private static final String SERVER_URL_ENV = "SERVER_URL";
 
 /**
  * Trims a configured URL and drops a trailing slash, so paths can be appended safely.
@@ -433,13 +438,13 @@ private static String normalizeUrl(String url) {
 private static String loadBaseUrl() {
     // An explicit override always wins: it is how a packaged terminal is pointed at production
     // without editing the jar, e.g. SPAZAHUB_SERVER_URL=https://myspazapos.co.za/api/desktop
-    String fromEnv = System.getenv(SERVER_URL_ENV);
+    String fromEnv = AppHome.env(SERVER_URL_ENV);
     if (fromEnv != null && !fromEnv.isBlank()) {
         Log.info("🌐 Using server URL from " + SERVER_URL_ENV + ": " + fromEnv);
         return normalizeUrl(fromEnv);
     }
 
-    String url = System.getProperty("spazahub.server.url");
+    String url = AppHome.property("server.url");
     if (url != null && !url.isEmpty()) {
         Log.info("🌐 Using server URL from system property: " + url);
         return normalizeUrl(url);
@@ -459,7 +464,7 @@ private static String loadBaseUrl() {
 
     // Last resort: the address the package was built with. Named separately from the override so it
     // can only ever be a default, never a decision.
-    String packaged = System.getProperty("spazahub.server.default");
+    String packaged = AppHome.property("server.default");
     if (packaged != null && !packaged.isBlank()) {
         Log.info("🌐 Using the server URL this build shipped with: " + packaged);
         return normalizeUrl(packaged);

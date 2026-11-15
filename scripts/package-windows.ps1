@@ -30,9 +30,9 @@ $Dist      = Join-Path $Root "dist"
 #
 # Without this the packaged app has no server URL at all and refuses to start with "No server URL
 # configured" - the installer/ scripts set it, these did not, so every CI-built installer shipped
-# unable to connect. It is only a default: SPAZAHUB_SERVER_URL, -Dspazahub.server.url or the
+# unable to connect. It is only a default: MYSPAZAPOS_SERVER_URL, -Dmyspazapos.server.url or the
 # settings screen all override it per machine.
-$ServerUrl = if ($env:SPAZAHUB_PACKAGE_SERVER_URL) { $env:SPAZAHUB_PACKAGE_SERVER_URL } else { "https://myspazapos.co.za/api/desktop" }
+$ServerUrl = if ($env:MYSPAZAPOS_PACKAGE_SERVER_URL) { $env:MYSPAZAPOS_PACKAGE_SERVER_URL } else { "https://myspazapos.co.za/api/desktop" }
 
 Set-Location $Root
 
@@ -77,7 +77,7 @@ $common = @(
     "--vendor", "MySpazaPOS",
     "--java-options", "-Xmx512m",
     "--java-options", "-Dfile.encoding=UTF-8",
-    "--java-options", "-Dspazahub.server.default=$ServerUrl"
+    "--java-options", "-Dmyspazapos.server.default=$ServerUrl"
 )
 
 Write-Host "==> Building portable app image"
@@ -111,7 +111,7 @@ if ($null -eq $wix) {
 
 Write-Host ""
 Write-Host "This build points at: $ServerUrl"
-Write-Host "Override per machine with SPAZAHUB_SERVER_URL."
+Write-Host "Override per machine with MYSPAZAPOS_SERVER_URL."
 Write-Host ""
 Write-Host "Done. Artifacts in $Dist :"
 Get-ChildItem $Dist | Select-Object Name, Length | Format-Table -AutoSize
