@@ -20,9 +20,12 @@ on:
         type: boolean
         default: false
   push:
-    # Every branch builds, so a feature branch shows a green tick and leaves downloadable artifacts
-    # on the run. Only the repository's default branch publishes to the live download: a branch
-    # under review must not replace what customers are installing.
+    # Every branch builds, so a feature branch shows a green tick. Only the repository's default
+    # branch, a tag or a manual run publishes to the live download: a branch under review must not
+    # replace what customers are installing.
+    #
+    # Nothing is stored on the run itself; see the release job for why the installers travel
+    # through the download bucket instead of workflow artifacts.
     branches: ["**"]
     tags: ["v*"]
 
@@ -65,8 +68,8 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
           # Publish the live download only from the default branch, a tag, or a deliberate manual
-          # run. A feature-branch push builds and attaches artifacts but leaves the public download
-          # untouched.
+          # run. A feature-branch push builds and checks the installers but leaves the public
+          # download untouched.
           if [ "$REF_TYPE" = "tag" ] || [ "$EVENT_NAME" = "workflow_dispatch" ] \
               || [ "$REF_NAME" = "$DEFAULT_BRANCH" ]; then
             echo "publish=true" >> "$GITHUB_OUTPUT"
@@ -106,14 +109,6 @@ jobs:
           set -eu
           expected="dist/myspazapos_${{ needs.prepare.outputs.version }}_amd64.deb"
           test -f "$expected" || { echo "Expected $expected"; ls -l dist; exit 1; }
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: myspazapos-linux
-          path: |
-            dist/myspazapos_${{ needs.prepare.outputs.version }}_amd64.deb
-            dist/MySpazaPOS/**
-          if-no-files-found: error
 
       # Publishes straight to the bucket the download page signs URLs from. Two keys are written:
       # the unversioned one the page serves (replaced every release) and an immutable archive.
@@ -184,14 +179,6 @@ jobs:
             throw "Expected $expected"
           }
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: myspazapos-windows
-          path: |
-            dist/myspazapos_${{ needs.prepare.outputs.version }}_win64.msi
-            dist/MySpazaPOS/**
-          if-no-files-found: error
-
       - name: Publish to the download bucket
         if: needs.prepare.outputs.publish == 'true'
         shell: pwsh
@@ -232,15 +219,41 @@ jobs:
     if: needs.prepare.outputs.release == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
-        with:
-          path: artifacts
-
-      - name: Collect installers and checksums
+      # The installers come from the download bucket, not from workflow artifacts.
+      #
+      # Artifact storage is a metered quota shared by the whole account. Once it filled, this job
+      # failed with "Artifact storage quota has been hit" on every repository - even though the
+      # installers had already been built and published. Release assets have no such quota, so the
+      # release is assembled from the immutable copies the platform jobs just uploaded.
+      #
+      # This is only safe because a release always publishes: release is true for a tag or a manual
+      # publish_release run, and both of those also set publish, so the bucket holds both files.
+      #
+      # The old artifacts also carried dist/MySpazaPOS/** - a whole unpacked app-image on top of the
+      # installer - which was the single largest thing this workflow stored.
+      - name: Fetch the installers from the download bucket
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_REGION: ${{ secrets.AWS_REGION }}
+          AWS_S3_BUCKET: ${{ secrets.AWS_S3_BUCKET }}
+          VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           set -eu
+          if [ -z "${AWS_ACCESS_KEY_ID:-}" ] || [ -z "${AWS_SECRET_ACCESS_KEY:-}" ] \
+              || [ -z "${AWS_REGION:-}" ] || [ -z "${AWS_S3_BUCKET:-}" ]; then
+            echo "::error::A release is assembled from the published installers, so the AWS secrets that read them must be set."
+            exit 1
+          fi
           mkdir -p publish
-          find artifacts -type f \( -name '*.deb' -o -name '*.msi' \) -exec mv {} publish/ \;
+          for key in "myspazapos_${VERSION}_amd64.deb" "myspazapos_${VERSION}_win64.msi"; do
+            aws s3 cp "s3://${AWS_S3_BUCKET}/${key}" "publish/${key}" --region "$AWS_REGION"
+          done
+          ls -lh publish
+
+      - name: Checksums
+        run: |
+          set -eu
           cd publish
           # A shop can check the file arrived intact; a truncated 49 MB download otherwise looks
           # like a corrupt installer with no way to tell.

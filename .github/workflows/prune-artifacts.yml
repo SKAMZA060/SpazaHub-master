@@ -1,0 +1,99 @@
+name: Prune artifacts
+
+# Actions artifact storage is a metered quota, not a disk. Once it fills, every workflow that
+# uploads fails - with a message pointing at billing rather than at the real cause - while the
+# builds themselves succeed. That is exactly what happened here: "Failed to CreateArtifact:
+# Artifact storage quota has been hit" on a run whose installer had already been built and
+# published.
+#
+# Nothing in this repository uploads artifacts any more: the installers go to the download bucket
+# and are attached to a GitHub Release, and diagnostics print into the run log. So everything
+# already stored here is dead weight, and this job reclaims it and keeps it reclaimed.
+
+on:
+  schedule:
+    # Weekly, Sunday 03:00 UTC.
+    - cron: '0 3 * * 0'
+  workflow_dispatch:
+    inputs:
+      keep_days:
+        description: 'Delete artifacts older than this many days (0 = everything)'
+        required: false
+        default: '0'
+      dry_run:
+        description: 'Report what would be deleted, without deleting'
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  actions: write   # to list and delete artifacts
+  contents: read
+
+concurrency:
+  group: prune-artifacts
+  cancel-in-progress: false
+
+jobs:
+  prune:
+    name: Delete old artifacts
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete artifacts past the window
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          KEEP_DAYS: ${{ inputs.keep_days || '0' }}
+          DRY_RUN: ${{ inputs.dry_run || false }}
+        run: |
+          set -eu
+
+          if [ "${KEEP_DAYS}" = "0" ]; then
+            # Everything. No workflow here uploads artifacts, so nothing in this list can be
+            # something anyone will open again.
+            page_filter=''
+            echo "Keeping nothing: every artifact in this repository will be deleted."
+          else
+            cutoff=$(date -u -d "${KEEP_DAYS} days ago" +%Y-%m-%dT%H:%M:%SZ)
+            page_filter="select(.created_at < \"${cutoff}\") | "
+            echo "Cutoff: $cutoff (deleting artifacts older than this)"
+          fi
+
+          gh api --paginate "repos/${REPO}/actions/artifacts?per_page=100" \
+            --jq ".artifacts[] | ${page_filter}\"\(.id)\t\(.created_at)\t\(.size_in_bytes)\t\(.name)\"" \
+            > /tmp/old.tsv || true
+
+          if [ ! -s /tmp/old.tsv ]; then
+            echo "Nothing to delete."
+            exit 0
+          fi
+
+          count=$(wc -l < /tmp/old.tsv)
+          total=$(awk -F'\t' '{sum += $3} END {printf "%.1f", sum / 1024 / 1024}' /tmp/old.tsv)
+          echo "Found ${count} artifact(s) totalling ${total} MB:"
+          cut -f2,4 /tmp/old.tsv | sed 's/^/  /'
+
+          if [ "${DRY_RUN}" = "true" ]; then
+            echo "Dry run: nothing deleted."
+            exit 0
+          fi
+
+          # Deleted one at a time on purpose. A failure on one artifact must not abandon the rest,
+          # which is what a single bulk call would do.
+          deleted=0
+          failed=0
+          while IFS="$(printf '\t')" read -r id _created _size _name; do
+            if gh api -X DELETE "repos/${REPO}/actions/artifacts/${id}" 2>/dev/null; then
+              deleted=$((deleted + 1))
+            else
+              failed=$((failed + 1))
+              echo "  could not delete ${id}"
+            fi
+          done < /tmp/old.tsv
+
+          echo "Deleted ${deleted}, failed ${failed}."
+          # Storage is recalculated every 6-12 hours, so the number in the UI will lag this run.
+          echo "Quota figures update within about 12 hours."
+
+          # A partial failure is worth a red run; a total one means the token lacks actions: write.
+          [ "${failed}" -eq 0 ] || { echo "Some artifacts remain."; exit 1; }
