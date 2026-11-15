@@ -29,8 +29,8 @@ $appName = "MySpazaPOS"
 $mainClass = "com.myspazapos.pos.MySpazaPos"
 
 # The address a fresh install talks to. A DEFAULT only: an operator's own config.properties and the
-# SPAZAHUB_SERVER_URL environment variable both outrank it.
-$serverUrl = if ($env:SPAZAHUB_PACKAGE_SERVER_URL) { $env:SPAZAHUB_PACKAGE_SERVER_URL } else { "https://myspazapos.co.za/api/desktop" }
+# MYSPAZAPOS_SERVER_URL environment variable both outrank it.
+$serverUrl = if ($env:MYSPAZAPOS_PACKAGE_SERVER_URL) { $env:MYSPAZAPOS_PACKAGE_SERVER_URL } else { "https://myspazapos.co.za/api/desktop" }
 
 [xml]$pom = Get-Content "pom.xml"
 $version = $pom.project.version
@@ -86,7 +86,7 @@ Say "Building the app image"
 $appImage = Join-Path $out "app-image"
 if (Test-Path $appImage) { Remove-Item $appImage -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $appImage | Out-Null
-jpackage --type app-image @commonArgs --java-options "-Dspazahub.server.default=$serverUrl" --dest $appImage
+jpackage --type app-image @commonArgs --java-options "-Dmyspazapos.server.default=$serverUrl" --dest $appImage
 if ($LASTEXITCODE -ne 0) { Die "jpackage failed (app-image)" }
 
 if (-not $Portable) {
@@ -99,7 +99,7 @@ if (-not $Portable) {
         $installer = Join-Path $out "installer"
         if (Test-Path $installer) { Remove-Item $installer -Recurse -Force }
         New-Item -ItemType Directory -Force -Path $installer | Out-Null
-        jpackage --type exe @commonArgs --java-options "-Dspazahub.server.default=$serverUrl" --dest $installer `
+        jpackage --type exe @commonArgs --java-options "-Dmyspazapos.server.default=$serverUrl" --dest $installer `
                  --win-upgrade-uuid "8f3c1e64-6b0a-4b7d-9f21-5d3a7c9e2b48"
         if ($LASTEXITCODE -ne 0) { Die "jpackage failed (exe)" }
     }
@@ -115,7 +115,7 @@ Write-Host @"
 Install by running the .exe, or run without installing:
   $appImage\$appName\$appName.exe
 
-The till reads its server address from %USERPROFILE%\.spazahub\config.properties,
-the SPAZAHUB_SERVER_URL environment variable, or -Dspazahub.server.url.
+The till reads its server address from %USERPROFILE%\.myspazapos\config.properties,
+the MYSPAZAPOS_SERVER_URL environment variable, or -Dmyspazapos.server.url.
 Set that before the first run, or the app will stop and say so rather than guessing.
 "@ -ForegroundColor Cyan
