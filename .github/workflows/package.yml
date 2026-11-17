@@ -277,7 +277,7 @@ jobs:
             | Ubuntu / Debian | `myspazapos_${{ needs.prepare.outputs.version }}_amd64.deb` |
             | Windows 10/11 | `myspazapos_${{ needs.prepare.outputs.version }}_win64.msi` |
 
-            The Android APK is built from the SpazaHubPOSAPP repository.
+            The Android APK is built from the MSP_APP repository.
 
             Upload these to the Hub bucket with the exact filenames above so `/download` can serve them.
           files: publish/*
