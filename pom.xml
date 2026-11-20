@@ -153,7 +153,22 @@
     <version>9.1.0</version>
 </dependency>
 
-       
+        <!--
+            This till had no test dependency and no tests: 12,958 lines covering barcode,
+            tender, discounts, the offline queue and receipt printing, with nothing to catch a
+            regression. The Hub's sale contract is pinned by 23 tests in SaleServiceTest, but
+            nothing checked that this client still agrees with it.
+
+            JUnit 5 only. No Spring, no mocks, no headless UI: the classes covered here are the
+            ones that decide money and durability, and they are all plain Java.
+        -->
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <version>5.11.4</version>
+            <scope>test</scope>
+        </dependency>
+
     </dependencies>
 
     <build>
@@ -165,6 +180,25 @@
                 <configuration>
                     <source>21</source>
                     <target>21</target>
+                </configuration>
+            </plugin>
+
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.5.6</version>
+                <configuration>
+                    <!--
+                        A forked JVM with its own user.home, because AppHome resolves the till's
+                        data folder from it and the offline queue writes real files there. Without
+                        this a test run would write into the developer's ~/.myspazapos and could
+                        collide with a till that is actually running.
+
+                        The static initialisers (SaleQueue.BASE, AppConfig.FILE) read user.home
+                        once per JVM, which is why the isolation has to be JVM-level rather than a
+                        system property set inside a test.
+                    -->
+                    <argLine>-Duser.home=${project.build.directory}/test-home</argLine>
                 </configuration>
             </plugin>
 
